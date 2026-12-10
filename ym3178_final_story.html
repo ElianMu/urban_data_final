@@ -3,141 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>What the Shortest Walk Misses · Yizhang Mu (ym3178) · PLA6619</title>
-<meta name="description" content="Measuring 10,533 Manhattan streets with public data, and testing what that data cannot see.">
+<title>Whose City Does Walking Data Describe? · Yizhang Mu (ym3178) · PLA6619</title>
+<meta name="description" content="Public data scores every Manhattan street for walking. Three tests show whose city that data describes.">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="web/story.css?v=6">
+<link rel="stylesheet" href="web/story.css?v=7">
 </head>
 <body>
 <header class="hero">
   <p class="kicker">PLA6619 Urban Data · Term project · Yizhang Mu (ym3178) · December 2026</p>
-  <h1>What the<br>shortest walk<br>misses</h1>
+  <h1>Whose city<br>does walking<br>data describe?</h1>
   <div class="hero-grid">
-  <p class="lede">Your map app sends you down the quickest street. I scored all 10,533 street segments in Manhattan on 12 qualities of a walk using public data. Then I tested three things: whether a slightly longer walk is really better, whose city the data describes, and what it can't see.</p>
+  <p class="lede">New York publishes an enormous amount of street data: trees, landmarks, shops, complaints, crashes. I turned <span data-k="src"></span> public datasets into <span data-k="ind"></span> indicators and 12 walking qualities for every street in Manhattan. Then I asked what that picture really shows.</p>
   <div class="rq">
-    <p class="rq-h">Research questions · hypotheses</p>
+    <p class="rq-h">Main hypothesis</p>
+    <p class="main-h">Public data can describe walking quality street by street, but part of the city it draws comes from how the data was recorded, not from the street itself.</p>
     <ol>
-      <li><b>Where do walking qualities differ?</b> I expected them to vary across Manhattan. <a href="#h1">→ 3</a></li>
-      <li><b>Does the same trip offer better streets?</b> I expected a slightly longer route to score noticeably better than the shortest one. <a href="#h2">→ 1, 5</a></li>
-      <li><b>Do personal preferences change the route?</b> I expected different walkers to get different routes. <a href="#h3">→ 6</a></li>
-      <li><b>What do the scores really measure?</b> Every dataset tells the story of its own creation, so I checked each score against outside data. <a href="#reality">→ 7</a></li>
+      <li><b>Space.</b> Walking quality comes in patches of a few blocks, not whole neighbourhoods. <a href="#h1">→ H1</a></li>
+      <li><b>Society.</b> Higher-income tracts score higher on walking quality. <a href="#h2">→ H2</a></li>
+      <li><b>Data.</b> Indicators built from complaints or records reflect who records them, not only the street. <a href="#h3">→ H3</a></li>
     </ol>
   </div>
   </div>
   <div class="stats">
-    <div><b>10,533</b><span>street segments</span></div>
-    <div><b>18</b><span>public datasets</span></div>
-    <div><b>1,300+</b><span>routing runs</span></div>
-    <div><b><span data-k="h2.mean_gain"></span> pts</b><span>average gain for <span data-k="h2.mean_detour"></span> % more walking</span></div>
+    <div><b data-k="seg"></b><span>street segments</span></div>
+    <div><b data-k="src"></b><span>public datasets</span></div>
+    <div><b><span data-k="ind"></span> → 12</b><span>indicators → walking qualities</span></div>
+    <div><b data-k="tracts"></b><span>census tracts with income data</span></div>
   </div>
 </header>
 
 <main>
-<section id="trip">
-  <div class="text">
-    <p class="step">1 · One trip, three walkers</p>
-    <h2>Same start, same end, different streets</h2>
-    <p>Pick a trip. The <i class="sw s1"></i><b>hurried commuter</b> takes the shortest path. The <i class="sw s2"></i><b>curious local</b> asks for architecture, culture and shops. The <i class="sw s3"></i><b>quiet nature walker</b> asks for trees, parks and calm streets.</p>
-  </div>
-  <div class="controls"><label>Trip <select id="tripSel"></select></label>
-    <span class="toggles" id="walkerToggles"></span></div>
-  <div class="mapwrap"><div id="tripMap" class="map"></div></div>
-  <div class="cards" id="tripCards"></div>
-  <p class="note">Routes are computed by the STROLLANE routing engine on an OpenStreetMap walking network. On average the three walkers take <b data-k="h3.mean_distinct_profiles"></b> different routes per trip; on 3 of 19 trips all three share the shortest path.</p>
-</section>
-
 <section id="streets">
   <div class="text">
-    <p class="step">2 · The street map</p>
+    <p class="step">0 · The street map</p>
     <h2>Every street, scored on 12 qualities</h2>
-    <p>Each line is one block. Its colour is a <b>percentile</b>: 90 means the street scores higher than 90 % of the 77,349 streets in Manhattan, Brooklyn and western Queens. Choose a quality:</p>
+    <p>Each line is one block. Its colour is a <b>percentile</b>: 90 means the street scores higher than 90 % of the 77,349 streets in Manhattan, Brooklyn and western Queens. Choose a quality and read what to notice.</p>
   </div>
   <div class="chips" id="dimChips"></div>
+  <p class="notice" id="notice"></p>
   <div class="mapwrap"><div id="streetMap" class="map tall"></div>
     <div class="legend" id="streetLegend"></div></div>
-  <p class="note">Hover a street for its score. Scores combine 22 indicators: distance-weighted counts of trees, landmarks, cultural venues, complaints, crashes, subway entrances and more, measured along each street centreline.</p>
+  <p class="note">Hover a street for its score. Each quality combines indicators measured along the street centreline: distance-weighted counts of trees, landmarks, cultural venues, shops, complaints, crashes, subway entrances, plus street width and sidewalks.</p>
 </section>
 
 <section id="h1">
   <div class="text">
-    <p class="step">3 · Neighbourhood or street?</p>
-    <h2>Most of the difference is block by block</h2>
-    <p>Every quality differs between Manhattan's 12 community districts. But the share of the variation that lies <i>between</i> districts is small: at most <b data-k="h1.max_eta"></b>. The rest changes from one street to the next within each neighbourhood, so a walker has a real choice of street.</p>
+    <p class="step">H1 · Space</p>
+    <h2>Walking quality comes in patches of a few blocks</h2>
+    <p>I first expected quality to change street by street, regardless of neighbourhood. Half right. Manhattan's <b data-k="ncd"></b> community districts explain only <b data-k="h1.cd"></b> of the variation: big districts are mixed. But <b data-k="ntract"></b> census tracts, a few blocks each, explain <b data-k="h1.tr"></b>. Random groups of the same size explain about <b data-k="h1.null"></b>. So quality clusters, just at a much finer scale than a neighbourhood.</p>
   </div>
-  <figure><figcaption>Share of each quality's variation that lies between community districts (η²)</figcaption><div id="etaChart" class="chart"></div></figure>
-</section>
-
-<section id="redundant">
-  <div class="text">
-    <p class="step">4 · Twelve sliders, fewer signals</p>
-    <h2>The 12 qualities are not 12 independent things</h2>
-    <p>One combined pattern, essentially "busy commercial street", explains <b data-k="red.pc1"></b> of the variation. Six combinations explain 80 %. Food &amp; Retail and Urban Vibrancy move together (ρ = 0.78). The strongest <i>opposite</i> pair is Food &amp; Retail against Access &amp; Safety (ρ = −0.65): crime reports pile up where the crowds are.</p>
-  </div>
-  <figure><figcaption>Variation explained by each principal component (bars) and cumulative (line)</figcaption><div id="pcaChart" class="chart short"></div></figure>
+  <figure><figcaption>Share of each quality's variation that lies between areas (η²). Hover a row.</figcaption>
+    <div class="key"><span><i class="dot" style="background:#6c6c69"></i>community districts</span><span><i class="dot" style="background:#d7ff3d"></i>census tracts</span><span><i class="dash"></i>random groups of tract size</span></div>
+    <div id="etaChart" class="chart"></div></figure>
+  <p class="note">Nature, Spatial Comfort and Quiet are the patchiest; Environment is the most tract-bound because it mostly measures distance to a highway.</p>
 </section>
 
 <section id="h2">
   <div class="text">
-    <p class="step">5 · What the shortest route gives up</p>
-    <h2>A few percent more walking, a noticeably better street</h2>
-    <p>For 19 trips across Manhattan I asked the router for each of the 12 qualities in turn: <b>228 runs</b>. The preferred route was never worse than the shortest. It gained <b data-k="h2.mean_gain"></b> percentile points on average for <b data-k="h2.mean_detour"></b> % more distance. On <b>57</b> runs the shortest route was already the best choice.</p>
+    <p class="step">H2 · Society</p>
+    <h2>Richer tracts score higher on what is mapped, not what is built</h2>
+    <p>Across <b data-k="tracts"></b> tracts, median household income rises with <b data-k="h2.nsig"></b> of the 12 qualities, led by Architecture, Urban Vibrancy, Food &amp; Retail and Culture. The rest show no reliable link. Look at what drives it: landmark designations and mapped shops follow income. Sidewalks, street width, seating, junctions and street trees do not.</p>
   </div>
-  <div class="controls"><label>Quality <select id="h2Sel"><option value="">All 12</option></select></label></div>
-  <figure><figcaption>Each dot is one run: extra distance (x) vs gain on the requested quality (y)</figcaption><div id="h2Chart" class="chart"></div><p class="note" id="h2Key"></p></figure>
-  <div class="tiles" id="lenTiles"></div>
-  <p class="note">Longer trips leave more room for a better street (Spearman ρ = <span data-k="h2.rho_len"></span> between trip length and gain). Under 1.5 km, half the runs keep the shortest route. The 19 trips are hand-picked, not a random sample.</p>
+  <div class="two">
+    <figure><figcaption>Spearman ρ between tract income and each quality. Bright = significant after correcting for 12 tests.</figcaption><div id="rhoChart" class="chart"></div></figure>
+    <figure><figcaption>Each dot is one tract. Pick a quality.</figcaption>
+      <div class="controls"><label>Quality <select id="incSel"></select></label></div>
+      <div id="incChart" class="chart"></div><p class="note" id="incNote"></p></figure>
+  </div>
+  <div class="split">
+    <div><h3>Follows income · mapped or designated</h3><div id="mappedBars"></div></div>
+    <div><h3>Does not · the built street</h3><div id="builtBars"></div></div>
+  </div>
 </section>
 
 <section id="h3">
   <div class="text">
-    <p class="step">6 · Do preferences change the walk?</p>
-    <h2>Yes, through what you ask for and how much detour you accept</h2>
-    <p>The 12 single-quality requests produce a median of <b data-k="h3.distinct"></b> different routes per trip. Shifting the balance between two competing wishes moves the route too. How strongly you weight a single wish does not matter on its own: the engine compares wishes only against each other and against the detour.</p>
+    <p class="step">H3 · Data</p>
+    <h2>Some data records who reports, not only the street</h2>
+    <p>Three checks of what the records actually record.</p>
   </div>
-  <div class="two">
-    <figure><figcaption>Balance: weight share on the first quality → average route score (19 trips)</figcaption><div id="balChart" class="chart"></div></figure>
-    <figure><figcaption>Detour cap → share of runs that leave the shortest route</figcaption><div id="capChart" class="chart"></div></figure>
+  <div class="three">
+    <figure><figcaption><b>Complaints.</b> Effect of income on each count: raw, and with street activity, road width, highways, subway access and residential density held fixed.</figcaption><div id="ctlChart" class="chart"></div>
+      <p class="note">Poorer tracts file more 311 noise complaints than their streets predict (β <span data-k="h3.noise"></span>). But crime and crash reports also follow income once the controls are in, so this cannot fully separate real noise from reporting. Noise is the strongest case, not a proof.</p></figure>
+    <figure><figcaption><b>Foot traffic.</b> People counted per hour at <span data-k="h3.nped"></span> NYC DOT count sites.</figcaption>
+      <div class="controls" id="pedToggle"></div><div id="pedChart" class="chart"></div>
+      <p class="note">The vibrancy score counts mapped places, and it does not track real pedestrians (ρ <span data-k="h3.vib"></span>). Subway entrances do (ρ <span data-k="h3.sub"></span>).</p></figure>
+    <figure><figcaption><b>Trees.</b> Streets lying at least 90 % inside a park.</figcaption><div id="treeChart" class="chart"></div>
+      <p class="note">The city's tree census counts street trees, not park woods. Park drives with zero recorded trees get a median Nature score of only <span data-k="h3.nat"></span>.</p></figure>
   </div>
 </section>
 
-<section id="reality">
+<section id="limits">
   <div class="text">
-    <p class="step">7 · Every dataset tells the story of its own creation</p>
-    <h2>What the scores actually measure</h2>
-  </div>
-  <div class="two">
-    <figure><figcaption><b>"Vibrancy" is mapped places, not people.</b> The vibrancy score vs NYC DOT pedestrian counts at 36 locations</figcaption><div id="vibChart" class="chart"></div>
-      <p class="note">Rank correlation ρ = <span data-k="real.vib_rho"></span>: no relationship. 94 % of count sites already score above 80, so the score cannot tell busy streets from very busy ones.</p></figure>
-    <figure><figcaption><b>Complaints follow callers.</b> The "Quiet" score (built from 311 noise complaints) vs tract median income, 294 tracts</figcaption><div id="incChart" class="chart"></div>
-      <p class="note">Noise complaints per street fall as income rises (ρ = <span data-k="real.noise_rho"></span>), so "Quiet" partly ranks neighbourhoods by who calls 311 and how often. Landmark designations, the Architecture score, rise with income (ρ = <span data-k="real.arch_rho"></span>).</p></figure>
+    <p class="step">Conclusion</p>
+    <h2>Walking data maps what the city records</h2>
+    <p>Public data does describe real street patterns, block by block. But designations, listings and complaints carry the shape of who designates, lists and complains. The built features I tested (width, sidewalks, seating, junctions, street trees) barely differ by income.</p>
   </div>
   <div class="limits">
-    <h3>What this data cannot tell you</h3>
+    <h3>What this study cannot say</h3>
     <ul>
-      <li><b>Safety:</b> NYPD complaint counts are not divided by how many people walk a street, so crowded streets look "unsafe" and over-policed blocks are penalised.</li>
-      <li><b>Nature:</b> the city's tree inventory counts street trees, not park woodland, so 75 % of the streets inside parks, including Central Park's drives, record zero trees and score only about 49. Tree points are not shade either, and no canopy data was used.</li>
-      <li><b>Experience:</b> no walker has yet rated these streets. A higher score means the engine moved its own metric, not that a person enjoyed the walk.</li>
-      <li><b>Time:</b> 311 covers 12 months and crashes 3 years. The tree inventory and OpenStreetMap change as people update them.</li>
+      <li><b>Scale</b>Results depend on the areas chosen. Districts and tracts give different answers, and other boundaries would too.</li>
+      <li><b>Places, not people</b>Tract averages say nothing about individual residents or walkers.</li>
+      <li><b>Cause</b>The complaint test holds a few street features fixed, but it cannot tell a truly louder street from more frequent calling.</li>
+      <li><b>Missing senses</b>No sound measurements, no tree canopy, and no walker has yet rated these streets.</li>
     </ul>
   </div>
-</section>
-
-<section id="try" class="try">
-  <h2>Try it on your own walk</h2>
-  <p>The same data runs the STROLLANE walking app: type a destination, choose what you want from the walk, and compare the routes.</p>
-  <p><a class="btn" href="https://elianmu.github.io/strollane/" target="_blank" rel="noopener">Open STROLLANE →</a>
-     <a class="btn ghost" href="analysis/ym3178_methodology.ipynb">Methodology notebook</a>
+  <p class="links"><a class="btn" href="analysis/ym3178_methodology.ipynb">Methodology notebook</a>
      <a class="btn ghost" href="ym3178_methodology_report.pdf">Methodology report (PDF)</a></p>
 </section>
 </main>
 
 <footer>
-  <p><b>Data:</b> NYC DCP LION; NYC Parks Forestry Trees &amp; Parks Properties; LPC Individual Landmark Lots; NYC 311 noise (Oct 2025 – Oct 2026); NYPD complaints and collisions; NYC DOT sidewalks, seating, curb ramps and bi-annual pedestrian counts; Waterfront Public Access Areas; MTA subway entrances; OpenStreetMap places and walking network; U.S. Census Bureau ACS 2020–2024 5-year B19013 via Census Reporter; Census 2023 cartographic tract boundaries. Full citations are in the methodology report.</p>
+  <p><b>Data:</b> NYC DCP LION; NYC Parks Forestry Trees &amp; Parks Properties; LPC Individual Landmark Lots; NYC 311 noise (Oct 2025 – Oct 2026); NYPD complaints and collisions; NYC DOT sidewalks, seating, curb ramps and bi-annual pedestrian counts; Waterfront Public Access Areas; MTA subway entrances; OpenStreetMap places and walking network; U.S. Census Bureau ACS 2020–2024 5-year B19013 (income) and B01003 (population) via Census Reporter; Census 2023 cartographic tract boundaries. Street scores from the STROLLANE data pipeline. Full citations are in the methodology report.</p>
   <p>Basemap © OpenStreetMap contributors © CARTO. Yizhang Mu (ym3178), Columbia GSAPP, PLA6619 Fall 2026.</p>
 </footer>
 
 <div id="tip" class="tip" hidden></div>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="web/story.js?v=6"></script>
+<script src="web/story.js?v=7"></script>
 </body>
 </html>
