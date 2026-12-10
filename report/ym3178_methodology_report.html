@@ -1,0 +1,661 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>ym3178 methodology report</title><style>@page{size:Letter;margin:0.7in 0.75in}
+body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;font-size:10pt;line-height:1.45;color:#1b1b1b}
+h1{font-size:20pt;margin:0 0 4pt;letter-spacing:-.01em} h2{font-size:13pt;margin:16pt 0 6pt;color:#1f6b4f} h3{font-size:11pt}
+table{border-collapse:collapse;width:100%;font-size:8.8pt;margin:6pt 0} th,td{border-bottom:1px solid #ddd;padding:4pt 5pt;text-align:left;vertical-align:top} th{background:#f3f1ec}
+ol li,ul li{margin:2pt 0} code{font-size:8.6pt;background:#f3f1ec;padding:0 2pt;border-radius:2pt}
+figure{margin:10pt 0;text-align:center} figure img{width:100%} figcaption{font-size:8.5pt;color:#666}
+pre{white-space:pre-wrap;word-break:break-word;font-family:Menlo,monospace;font-size:7.2pt;line-height:1.35;margin:4pt 0;padding:6pt 8pt;border-radius:4pt}
+pre.code{background:#f6f5f1;border-left:3px solid #1f6b4f} pre.out{background:#fff;border:1px solid #e6e3dc;color:#444}
+.cn{color:#1f6b4f;font-weight:600} .nbmd{font-size:9.2pt;margin-top:8pt} .nbmd h1{font-size:13pt} .nbmd h2{font-size:11pt}
+.appendix{page-break-before:always}</style></head><body><h1>What the Shortest Walk Misses: Methodology Report</h1>
+<p><strong>PLA6619 Urban Data · Term Project · Yizhang Mu (ym3178) · December 2026</strong></p>
+<p>Final deliverable: <code>ym3178_final_story.html</code> (interactive web page) · Code: <code>analysis/ym3178_methodology.ipynb</code> (all analysis for this project) and <code>code/</code> (the upstream pipeline that built the street data).</p>
+<h2>1. Question and hypotheses</h2>
+<p><strong>Research question.</strong> How far can public urban data measure the walking experience of a street, and what does the shortest route give up?</p>
+<p>The project tests the three hypotheses from the 10/22 proposal (<em>STREETWISE</em>, since renamed <em>STROLLANE</em>):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Hypothesis</th>
+<th>Test</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H1</td>
+<td>Measured street features vary across Manhattan.</td>
+<td>Kruskal–Wallis test and η² (between-district share of variance) for 12 dimensions over 10,533 segments in 12 community districts</td>
+<td><strong>Supported.</strong> All 12 differ between districts (p ≈ 0). But η² is 5–31 %: most variation is block by block <em>within</em> districts.</td>
+</tr>
+<tr>
+<td>H2</td>
+<td>Same-endpoint walks differ in street features and walking distance.</td>
+<td>228 routing runs (19 trips × 12 dimensions): shortest route vs the route the engine ranks first</td>
+<td><strong>Supported.</strong> +6.8 percentile points on the requested dimension for +3.6 % distance on average; never worse; 57 runs keep the shortest route. Gain grows with trip length (Spearman ρ = 0.42).</td>
+</tr>
+<tr>
+<td>H3</td>
+<td>Personal preferences change the preferred feasible route.</td>
+<td>1,083 new routing runs: choice of dimension, the balance between two dimensions, the detour cap, and three walker profiles</td>
+<td><strong>Supported, with a qualification.</strong> The 12 dimensions give a median of 10 different routes per trip, and five balance settings give about 3.8 routes per trip. A single preference's <em>weight</em> has no effect, because the engine normalises the weights.</td>
+</tr>
+</tbody>
+</table>
+<p>Two critical checks were added after the proposal, following the course's reminder that <em>every dataset only tells the story of its own creation</em>:</p>
+<ul>
+<li>a ground-truth test of the Urban Vibrancy score;</li>
+<li>an income test of the complaint-based scores;</li>
+<li>a check on what the tree inventory covers.</li>
+</ul>
+<figure><img src="../figures/ym3178_h1_district_medians.png"><figcaption>Figure 1. Median dimension score by community district (notebook §2).</figcaption></figure><h2>2. Data sources</h2>
+<p>Street-level sources were downloaded by the STROLLANE pipeline between 23 October and 10 November 2026. Retrieval dates and record counts are taken from the build manifest (<code>src/data/dimensions/manhattan/manifest.json</code>). Records are for Manhattan unless stated otherwise.</p>
+<ol>
+<li>NYC Department of City Planning. <em>NYC Street Centerline (LION)</em>. NYC Open Data, https://data.cityofnewyork.us/d/inkn-q76z. Retrieved 2026-10-23. 13,306 records read, 10,533 walkable segments kept; highways, bridges, tunnels, ramps and ferry lines excluded.</li>
+<li>NYC Landmarks Preservation Commission. <em>Individual Landmark Lots</em>. ArcGIS FeatureServer <code>Ind_Landmark_Lots_POLY</code>. Retrieved 2026-10-23. 995 lots.</li>
+<li>NYC Department of Parks &amp; Recreation. <em>Forestry Tree Points</em>. NYC Open Data, https://data.cityofnewyork.us/d/hn5i-inap. Retrieved 2026-10-23. 174,207 trees (<code>tpstructure = 'Full'</code>).</li>
+<li>NYC Department of Parks &amp; Recreation. <em>Parks Properties</em>. NYC Open Data, https://data.cityofnewyork.us/d/enfh-gkve. Retrieved 2026-10-23. 396 properties.</li>
+<li>OpenStreetMap contributors. <em>OpenStreetMap</em>: places via the Overpass API (76,712 amenity, shop, tourism, leisure and historic features) and the walking network via OSMnx (122,092 Manhattan edges). © OpenStreetMap contributors, ODbL. Retrieved 2026-10-23.</li>
+<li>NYC 311. <em>311 Service Requests from 2010 to Present</em>, complaint types beginning with "Noise". NYC Open Data, https://data.cityofnewyork.us/d/erm2-nwe9. Window 2025-10-23 to 2026-10-23. 177,034 requests.</li>
+<li>NYC Office of Technology and Innovation. <em>NYC Planimetric Database: Sidewalk</em>. NYC Open Data, https://data.cityofnewyork.us/d/52n9-sdep. Retrieved 2026-10-23. 9,730 polygons.</li>
+<li>NYC Department of Transportation. <em>Seating Locations</em>. NYC Open Data, https://data.cityofnewyork.us/d/esmy-s8q5. Retrieved 2026-10-24. 1,194 locations.</li>
+<li>NYC Department of Transportation. <em>Pedestrian Ramp Locations</em>. NYC Open Data, https://data.cityofnewyork.us/d/ufzp-rrqu. 23,668 ramps.</li>
+<li>NYC Department of Transportation. <em>Bi-Annual Pedestrian Counts</em>. NYC Open Data, https://data.cityofnewyork.us/d/cqsj-cfgu. Retrieved 2026-11-10. 36 Manhattan locations. <strong>Used only for validation.</strong></li>
+<li>NYPD. <em>Motor Vehicle Collisions – Crashes</em>. NYC Open Data, https://data.cityofnewyork.us/d/h9gi-nx95. Window 2023-10-24 to 2026-10-23, pedestrian injured or killed. 4,204 crashes.</li>
+<li>NYPD. <em>NYPD Complaint Data Historic</em> (qgea-i56i) and <em>Current Year to Date</em> (5uac-w243). NYC Open Data. Felonies and misdemeanours. Retrieved 2026-10-24. 171,188 complaints.</li>
+<li>NYC Department of City Planning. <em>Waterfront Public Access Areas</em>. NYC Open Data, https://data.cityofnewyork.us/d/388s-pnvc. Open or partially open. 42 areas.</li>
+<li>NYC Office of Technology and Innovation. <em>NYC Planimetric Database: Hydrography</em>. NYC Open Data, https://data.cityofnewyork.us/d/pjs3-c3z5. Rivers, bays and channels. 86 features.</li>
+<li>NYC DOHMH. <em>NYC Community Air Survey, annual NO₂</em>. NYC Open Data, https://data.cityofnewyork.us/d/c3uy-2p5r. Context only; not scored.</li>
+<li>Metropolitan Transportation Authority. <em>MTA Subway Entrances and Exits: 2024</em>. data.ny.gov, https://data.ny.gov/d/i9wp-a4ja. Entry allowed. 840 entrances.</li>
+<li>U.S. Census Bureau. <em>American Community Survey 2020–2024 5-year estimates</em>, table B19013 (median household income), New York County census tracts. Retrieved 2026-12-10 via the Census Reporter API (https://api.censusreporter.org), release <code>acs2024_5yr</code>. 310 tracts, 298 with an estimate. File: <code>data/external/acs2024_5yr_B19013_manhattan_tracts.json</code>.</li>
+<li>U.S. Census Bureau. <em>2023 Cartographic Boundary File, Census Tracts, New York (cb_2023_36_tract_500k)</em>. https://www2.census.gov/geo/tiger/GENZ2023/shp/. Retrieved 2026-12-10. File: <code>data/external/cb_2023_36_tract_500k.zip</code>.</li>
+</ol>
+<p>Basemap tiles on the web page: © OpenStreetMap contributors © CARTO.</p>
+<p>Specified but <strong>not acquired</strong>: the 2021 NYC land-cover raster (TNC / UVM; tree canopy and impervious surface). These indicators are N/A everywhere and never enter a score.</p>
+<h2>3. How the street scores were built (upstream pipeline, <code>code/street_scores/</code>)</h2>
+<ol>
+<li><strong>Spatial unit.</strong> Each walkable LION segment, projected to EPSG:32618 (metres).</li>
+<li>
+<p><strong>Indicators.</strong> 22 indicators were computed along each segment, sampled every 20–40 m along the centreline:</p>
+<ul>
+<li>distance-decay (Gaussian) proximity to landmarks, cultural venues, food and retail places, and scenic places;</li>
+<li>tree density within 30 m, using an 80 m minimum length;</li>
+<li>share of sample points inside parks or sidewalks;</li>
+<li>network walking distance to seating, the waterfront and subway entrances;</li>
+<li>intensity of complaints and crashes within 150 m;</li>
+<li>roadway width;</li>
+<li>junction counts;</li>
+<li>route directness;</li>
+<li>distance to highways.</li>
+</ul>
+<p>Method, unit and direction for each indicator are in <code>code/street_scores/spec.py</code>.</p>
+</li>
+<li>
+<p><strong>Percentiles.</strong> Each indicator is ranked 0–100 among all segments of Manhattan, Brooklyn and western Queens together (77,349 segments). Ties take the lowest rank, and indicators where lower is better are reversed. A missing value stays missing and is never 0.</p>
+</li>
+<li><strong>Dimensions.</strong> Each dimension is the equal-weight mean of its available indicator percentiles. Validation and context indicators (DOT counts, NO₂) never enter a score.</li>
+<li><strong>Tests.</strong> 19 unit tests pass (<code>src/data/dimensions/test_report.txt</code>), including recomputing the exported scores from the indicator file and an independent brute-force check of the landmark indicator.</li>
+</ol>
+<h2>4. Analysis for this project (<code>analysis/ym3178_methodology.ipynb</code>)</h2>
+<p>All numbers on the web page are produced by this notebook and written to <code>web/data/*.json</code>. The page reads those files and contains no hard-coded results.</p>
+<p><strong>§2 H1, spatial variation.</strong></p>
+<ul>
+<li>Kruskal–Wallis test across the 12 community districts for each dimension.</li>
+<li>η² = Σ nₖ(x̄ₖ − x̄)² / Σ(xᵢ − x̄)², the between-district share of segment-level variance.</li>
+<li>484 segments with no district (park interiors, islands, edges) are excluded from this test only.</li>
+</ul>
+<p><strong>§3 Redundancy.</strong></p>
+<ul>
+<li>Spearman correlation matrix of the 12 dimension scores.</li>
+<li>PCA (eigen-decomposition of the covariance of z-scored dimensions). PC1 explains 38.8 % of the variance, and six components reach 80 %.</li>
+</ul>
+<p><strong>§4a Vibrancy validation.</strong></p>
+<ul>
+<li>Spearman ρ between the POI vibrancy index and DOT people-per-hour at the 36 count locations: ρ = −0.022 (p = 0.90).</li>
+<li>94 % of the count sites score ≥ 80, so the test suffers from range restriction.</li>
+</ul>
+<p><strong>§4b Income test.</strong></p>
+<ul>
+<li>Each segment's midpoint was assigned to a 2020 census tract (point-in-polygon; 10,507 of 10,533 matched).</li>
+<li>Scores were averaged per tract, keeping tracts with ≥ 5 segments and an income estimate (294 tracts).</li>
+<li>Spearman ρ against median household income:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>ρ</th>
+<th>p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Raw noise-complaint intensity</td>
+<td>−0.45</td>
+<td>3 × 10⁻¹⁶</td>
+</tr>
+<tr>
+<td>Quiet score</td>
+<td>+0.23</td>
+<td>8 × 10⁻⁵</td>
+</tr>
+<tr>
+<td>Architecture (landmark designation)</td>
+<td>+0.43</td>
+<td>10⁻¹⁴</td>
+</tr>
+<tr>
+<td>Crime-report intensity</td>
+<td>−0.19</td>
+<td>0.001</td>
+</tr>
+<tr>
+<td>Safety score</td>
+<td>+0.05</td>
+<td>0.44</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Income quintile means are in the notebook.</li>
+<li>ACS margins of error are large for some tracts. Tract income stands in for a neighbourhood context, not for the people walking the street.</li>
+</ul>
+<p><strong>§4c Tree coverage.</strong></p>
+<ul>
+<li>Of the 410 segments that lie ≥ 90 % inside parks, 307 (75 %) record zero trees. Their median Nature score is 49.4.</li>
+<li>The Forestry inventory covers street trees, not park woodland.</li>
+</ul>
+<p><strong>§5 H2, the published benchmark.</strong></p>
+<ul>
+<li>Read from <code>benchmarks/route_benchmark.json</code> (network <code>nyc3-1efe6705</code>, generated 2026-11-18).</li>
+<li>Setup: 19 hand-picked trips, one dimension at weight 80, detour cap 25 %.</li>
+<li>The notebook checks the published summary against the per-run records.</li>
+<li>Added test: Spearman ρ between shortest-route length and gain is 0.42 (p = 3 × 10⁻¹¹).</li>
+</ul>
+<p><strong>§6 H3, new routing runs.</strong> These run the routing engine in-process (<code>code/routing/engine.py</code>, standard library only) on the network version currently in the repository (<code>nyc3-eeafb331</code>).</p>
+<ul>
+<li>How the engine ranks routes: utility = Σ w·(50 + coverage·(fit − 50)) / Σ w − 0.4 × detour %. Candidates come from a waypoint search on the OSM walking graph.</li>
+<li><strong>Choice of dimension and detour cap.</strong> 19 trips × 12 dimensions × cap ∈ {5, 10, 25 %} = 684 runs. The share of runs that leave the shortest route is 64 %, 72 % and 77 % at the three caps. The median number of different routes per trip across the 12 dimensions is 10 (range 3–12).</li>
+<li><strong>Weight check.</strong> 19 trips × 4 dimensions × weight {20, 100}: identical choice in every run. A single preference's weight cancels out.</li>
+<li><strong>Balance.</strong> Two pairs in tension, <em>Food &amp; Retail vs Access &amp; Safety</em> (ρ = −0.65) and <em>Nature vs Culture</em>, at weight share {0, 25, 50, 75, 100 %} = 190 runs. This gives 3.8 and 3.7 different routes per trip.</li>
+<li>
+<p><strong>Walker profiles.</strong></p>
+<ul>
+<li>Hurried commuter: the shortest route.</li>
+<li>Curious local: Architecture 80, Culture 80, Food &amp; Retail 50.</li>
+<li>Quiet nature walker: Nature 80, Quiet 80, Environment 50.</li>
+</ul>
+<p>19 trips × 3 profiles = 57 runs, giving 2.4 different routes per trip on average.</p>
+</li>
+<li>
+<p><strong>Re-run vs published benchmark.</strong> At cap 25 % this re-run gives +6.2 points for +3.2 % distance, against the published +6.8 / +3.6 %. The difference comes from later network fixes. The page reports the published benchmark for H2 and the re-run for H3, each labelled.</p>
+</li>
+</ul>
+<h2>5. Limits: what the data cannot say</h2>
+<ul>
+<li><strong>Scores are percentiles of proxies, not measured experience.</strong> No walker ratings exist yet. A gain means the engine moved its own metric.</li>
+<li><strong>Safety</strong> is built from where crimes are <em>reported</em> and crashes <em>recorded</em>, and it is not normalised by pedestrian volume. This is why it is negatively correlated with Food &amp; Retail (ρ = −0.65) and Vibrancy (ρ = −0.52): busy streets look "unsafe".</li>
+<li><strong>Quiet</strong> follows 311 calling behaviour, which varies with income. <strong>Architecture</strong> follows landmark designation, which concentrates in wealthier tracts.</li>
+<li><strong>Vibrancy</strong> measures mapped places. It is untested against footfall outside busy corridors, and inside them it does not predict footfall.</li>
+<li><strong>Nature</strong> misses park woodland and shade.</li>
+<li><strong>The 19 trips are hand-picked</strong>, spread over Downtown, Midtown and Uptown and over short, medium and long walks. They are not a random sample of trips.</li>
+<li><strong>Time windows differ:</strong> 311 covers 12 months, crashes 3 years, and the tree inventory and OSM are snapshots.</li>
+</ul>
+<h2>6. Tools</h2>
+<ul>
+<li>Python 3 (pandas, GeoPandas, Shapely, SciPy, NumPy, Matplotlib) and Jupyter.</li>
+<li>MapLibre GL JS for the web maps; the charts are hand-built SVG.</li>
+<li>The STROLLANE routing engine (Python standard library).</li>
+<li>Claude (Anthropic) was used as a coding assistant for the analysis notebook, the web page and this report. All figures are produced by the code in this repository.</li>
+</ul>
+<h2>Appendix: code</h2>
+<p>The full analysis code, with its printed outputs, follows (<code>analysis/ym3178_methodology.ipynb</code>). The upstream pipeline is in <code>code/</code> (see <code>code/README.md</code>).</p><div class="appendix"><h2>Appendix A · analysis/ym3178_methodology.ipynb (executed)</h2><div class="nbmd"><h1>What the Shortest Walk Misses — methodology notebook</h1>
+<p><strong>PLA6619 Urban Data · Term Project · Yizhang Mu (ym3178)</strong></p>
+<p>This notebook holds every calculation behind the final deliverable (<code>ym3178_final_story.html</code>).
+It reads the street-level data built for the STROLLANE walking app (github.com/ElianMu/strollane),
+adds one outside dataset (ACS 2020–2024 median household income by census tract), runs the
+analyses for the three hypotheses from the proposal, and writes the small JSON files the
+interactive web page draws.</p>
+<table>
+<thead>
+<tr>
+<th>Hypothesis (from the 10/22 proposal)</th>
+<th>Test in this notebook</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>H1</strong> Street features vary across Manhattan</td>
+<td>§2 – how much of each dimension's spread lies <em>between</em> community districts</td>
+</tr>
+<tr>
+<td><strong>H2</strong> Same-endpoint walks differ in street features and distance</td>
+<td>§5 – 228 routing runs: shortest route vs preference route</td>
+</tr>
+<tr>
+<td><strong>H3</strong> Personal preferences change the chosen route</td>
+<td>§6 – new sensitivity runs: preference weight × detour limit, and three walker profiles</td>
+</tr>
+</tbody>
+</table>
+<p>Two critical checks sit between them (§3 redundancy of the 12 dimensions, §4 what the data really
+measures: a ground-truth test and an income test).</p>
+<p><strong>To run:</strong> set <code>STROLLANE_SRC</code> to the <code>src/</code> folder of a clone of github.com/ElianMu/strollane.
+The routing engine in §6 is pure-Python standard library and runs in-process.</p></div><pre class="code"><span class="cn">In [1]</span>
+import json, os, pathlib, sys, zipfile, statistics, time
+import numpy as np
+import pandas as pd
+import geopandas as gpd
+from shapely.geometry import shape
+from scipy import stats
+import matplotlib
+matplotlib.use(&#x27;Agg&#x27;)
+import matplotlib.pyplot as plt
+
+HERE = pathlib.Path.cwd()
+REPO = HERE if (HERE / &#x27;web&#x27;).exists() else HERE.parent
+SRC = pathlib.Path(os.environ.get(&#x27;STROLLANE_SRC&#x27;, REPO.parent / &#x27;strollane-live&#x27; / &#x27;src&#x27;))
+WEB = REPO / &#x27;web&#x27; / &#x27;data&#x27;; FIG = REPO / &#x27;figures&#x27;; EXT = REPO / &#x27;data&#x27; / &#x27;external&#x27;
+for p in (WEB, FIG): p.mkdir(parents=True, exist_ok=True)
+assert (SRC / &#x27;data/dimensions/manhattan/segments.geojson&#x27;).exists(), SRC
+print(&#x27;STROLLANE source:&#x27;, SRC)
+
+DIMS = [&#x27;Architecture&#x27;, &#x27;Nature&#x27;, &#x27;Culture&#x27;, &#x27;Quiet &amp; Relax&#x27;, &#x27;Spatial Comfort&#x27;, &#x27;Urban Vibrancy&#x27;,
+        &#x27;Food &amp; Retail&#x27;, &#x27;Scenic &amp; Visual&#x27;, &#x27;Walkability&#x27;, &#x27;Access &amp; Safety&#x27;, &#x27;Environment&#x27;, &#x27;Transit Connectivity&#x27;]
+DCOLS = [f&#x27;d{i}&#x27; for i in range(12)]
+CD_NAMES = {101: &#x27;Financial District&#x27;, 102: &#x27;Greenwich Village / SoHo&#x27;, 103: &#x27;Lower East Side / Chinatown&#x27;,
+            104: &#x27;Chelsea / Clinton&#x27;, 105: &#x27;Midtown&#x27;, 106: &#x27;Stuyvesant Town / Turtle Bay&#x27;, 107: &#x27;Upper West Side&#x27;,
+            108: &#x27;Upper East Side&#x27;, 109: &#x27;Morningside / Hamilton Hts&#x27;, 110: &#x27;Central Harlem&#x27;, 111: &#x27;East Harlem&#x27;,
+            112: &#x27;Washington Heights / Inwood&#x27;}
+
+def save(name, obj):
+    (WEB / name).write_text(json.dumps(obj, separators=(&#x27;,&#x27;, &#x27;:&#x27;), ensure_ascii=False))
+    print(f&#x27;wrote web/data/{name}  ({(WEB / name).stat().st_size / 1024:.0f} KB)&#x27;)</pre><pre class="out">STROLLANE source: /Users/elian/Downloads/strollane-live/src
+</pre><div class="nbmd"><h2>1. Load the street segments</h2>
+<p>10,533 Manhattan street segments (NYC LION centerlines with highways, bridges, tunnels, ramps and
+ferry lines removed). Each carries 12 experience-dimension scores. A score is a <strong>percentile rank
+(0–100) among all 77,349 segments of Manhattan, Brooklyn and western Queens</strong>: 50 = middle of that
+three-borough pool, not "50 % good". The raw indicator values and community district come from
+<code>indicators.json</code>.</p></div><pre class="code"><span class="cn">In [3]</span>
+seg = json.load(open(SRC / &#x27;data/dimensions/manhattan/segments.geojson&#x27;))
+ind = json.load(open(SRC / &#x27;data/dimensions/manhattan/indicators.json&#x27;))
+manifest = json.load(open(SRC / &#x27;data/dimensions/manhattan/manifest.json&#x27;))
+rows = [dict(f[&#x27;properties&#x27;]) for f in seg[&#x27;features&#x27;]]
+df = pd.DataFrame(rows)
+raw = pd.DataFrame(ind[&#x27;raw&#x27;]); raw[&#x27;id&#x27;] = ind[&#x27;ids&#x27;]
+raw[&#x27;cd&#x27;] = ind[&#x27;extras&#x27;][&#x27;cd&#x27;]
+df = df.merge(raw, on=&#x27;id&#x27;, how=&#x27;left&#x27;, validate=&#x27;one_to_one&#x27;)
+df[&#x27;geometry&#x27;] = [shape(f[&#x27;geometry&#x27;]) for f in seg[&#x27;features&#x27;]]
+gdf = gpd.GeoDataFrame(df, geometry=&#x27;geometry&#x27;, crs=&#x27;EPSG:4326&#x27;)
+print(len(gdf), &#x27;segments;&#x27;, gdf[&#x27;length_m&#x27;].sum() / 1000, &#x27;km of street&#x27;)
+print(&#x27;segments without a community district (parks, islands, edges):&#x27;, gdf[&#x27;cd&#x27;].isna().sum())
+gdf[DCOLS].describe().round(1).rename(columns=dict(zip(DCOLS, DIMS))).T</pre><pre class="out">10533 segments; 1032.6987 km of street
+segments without a community district (parks, islands, edges): 484
+
+                        count  mean   std   min   25%   50%   75%    max
+Architecture          10533.0  74.2  36.0   0.0  79.1  90.3  96.3  100.0
+Nature                10533.0  34.1  28.7   0.0   0.0  34.0  47.6   99.3
+Culture               10533.0  72.1  34.0   0.0  68.0  86.2  95.4  100.0
+Quiet &amp; Relax         10533.0  37.9  25.0   0.0  16.7  37.4  51.8  100.0
+Spatial Comfort       10533.0  48.6  15.3  11.3  38.4  51.2  60.4  100.0
+Urban Vibrancy        10533.0  77.3  23.0   0.0  67.2  85.0  94.6  100.0
+Food &amp; Retail         10533.0  65.5  34.0   0.0  51.8  77.1  93.2  100.0
+Scenic &amp; Visual       10533.0  77.7  18.0  25.4  75.2  83.1  89.8   99.9
+Walkability           10533.0  52.6  22.5   0.2  36.2  53.3  70.2   99.2
+Access &amp; Safety       10533.0  32.3  27.1   0.0  11.8  24.2  43.2  100.0
+Environment           10533.0  34.1  21.7   0.0  15.9  31.7  51.9   77.1
+Transit Connectivity  10533.0  69.5  28.0  15.1  32.0  81.6  90.8  100.0</pre><div class="nbmd"><h3>Source catalog (from the pipeline manifest)</h3>
+<p>Retrieval dates and QA counts are copied from the build manifest so the report cites exactly
+what entered the scores.</p></div><pre class="code"><span class="cn">In [5]</span>
+src_rows = []
+for k, s in manifest[&#x27;sources&#x27;].items():
+    qa = s.get(&#x27;qa&#x27;) or {}
+    src_rows.append({&#x27;key&#x27;: k, &#x27;label&#x27;: s[&#x27;label&#x27;], &#x27;status&#x27;: s[&#x27;status&#x27;], &#x27;url&#x27;: s.get(&#x27;url&#x27;),
+                     &#x27;retrieved&#x27;: (qa.get(&#x27;file_retrieved_at&#x27;) or &#x27;&#x27;)[:10], &#x27;records_kept&#x27;: qa.get(&#x27;records_kept&#x27;)})
+sources = pd.DataFrame(src_rows); sources</pre><pre class="out">                  key                                              label  \
+0                lion             NYC Street Centerline (LION) — NYC DCP   
+1                 lpc                       LPC Individual Landmark Lots   
+2               trees  NYC Parks Forestry Tree Points (structure = Full)   
+3               parks                               NYC Parks Properties   
+4       tnc_landcover  NYC Land Cover 2021 (6 in) — TNC / UVM Spatial...   
+5                 osm                OpenStreetMap POIs via Overpass API   
+6            osm_walk  OpenStreetMap pedestrian network (OSMnx walk g...   
+7               noise                  NYC 311 Service Requests — Noise*   
+8           sidewalks                 NYC Planimetric Database: Sidewalk   
+9             seating                          NYC DOT Seating Locations   
+10              ramps                  NYC DOT Pedestrian Ramp Locations   
+11         ped_counts                NYC DOT Bi-Annual Pedestrian Counts   
+12         collisions            NYPD Motor Vehicle Collisions — Crashes   
+13    nypd_complaints  NYPD Complaint Data Historic (qgea-i56i) + Cur...   
+14  waterfront_access              Waterfront Public Access Areas (WPAA)   
+15        hydrography              NYC Planimetric Database: Hydrography   
+16          dohmh_no2          NYC DOHMH Air Quality (NYCCAS annual NO₂)   
+17             subway  MTA Subway Entrances and Exits: 2024 (entry al...   
+
+          status                                                url  \
+0         loaded          https://data.cityofnewyork.us/d/inkn-q76z   
+1         loaded  https://services5.arcgis.com/Oos4pNA2538iVFA1/...   
+2         loaded          https://data.cityofnewyork.us/d/hn5i-inap   
+3         loaded          https://data.cityofnewyork.us/d/enfh-gkve   
+4   not acquired          https://data.cityofnewyork.us/d/he6d-2qns   
+5         loaded                      https://www.openstreetmap.org   
+6         loaded                      https://www.openstreetmap.org   
+7         loaded          https://data.cityofnewyork.us/d/erm2-nwe9   
+8         loaded          https://data.cityofnewyork.us/d/52n9-sdep   
+9         loaded          https://data.cityofnewyork.us/d/esmy-s8q5   
+10        loaded          https://data.cityofnewyork.us/d/ufzp-rrqu   
+11        loaded          https://data.cityofnewyork.us/d/cqsj-cfgu   
+12        loaded          https://data.cityofnewyork.us/d/h9gi-nx95   
+13        loaded          https://data.cityofnewyork.us/d/qgea-i56i   
+14        loaded          https://data.cityofnewyork.us/d/388s-pnvc   
+15        loaded          https://data.cityofnewyork.us/d/pjs3-c3z5   
+16        loaded          https://data.cityofnewyork.us/d/c3uy-2p5r   
+17        loaded                    https://data.ny.gov/d/i9wp-a4ja   
+
+     retrieved  records_kept  
+0   2026-10-23       10533.0  
+1   2026-10-23         995.0  
+2   2026-10-23      174207.0  
+3   2026-10-23         396.0  
+4                        NaN  
+5   2026-10-23       76712.0  
+6   2026-10-23      122092.0  
+7   2026-10-23      177034.0  
+8   2026-10-23        9730.0  
+9   2026-10-24        1194.0  
+10                   23668.0  
+11  2026-11-10          36.0  
+12  2026-10-23        4204.0  
+13  2026-10-24      171188.0  
+14  2026-10-24          42.0  
+15  2026-10-24          86.0  
+16  2026-11-10          12.0  
+17  2026-10-23         840.0  </pre><div class="nbmd"><h2>2. H1 — Do street features vary across Manhattan?</h2>
+<p>For each dimension: the median score per community district, and <strong>η² (eta squared)</strong> = share of the
+segment-level variance that lies <em>between</em> districts. High η² = the dimension is a neighbourhood
+trait. Low η² = it changes from one block to the next inside every neighbourhood, so it is a
+street-scale choice a router can act on.</p></div><pre class="code"><span class="cn">In [7]</span>
+cdf = gdf[gdf[&#x27;cd&#x27;].notna()].copy(); cdf[&#x27;cd&#x27;] = cdf[&#x27;cd&#x27;].astype(int)
+def eta2(col):
+    g = cdf.groupby(&#x27;cd&#x27;)[col]; m = cdf[col].mean()
+    between = (g.count() * (g.mean() - m) ** 2).sum(); total = ((cdf[col] - m) ** 2).sum()
+    return between / total
+h1 = pd.DataFrame({&#x27;dimension&#x27;: DIMS, &#x27;eta2&#x27;: [eta2(c) for c in DCOLS],
+                   &#x27;iqr_within_cd_median&#x27;: [cdf.groupby(&#x27;cd&#x27;)[c].quantile(.75).sub(cdf.groupby(&#x27;cd&#x27;)[c].quantile(.25)).median() for c in DCOLS]})
+kw = [stats.kruskal(*[g[c].dropna() for _, g in cdf.groupby(&#x27;cd&#x27;)]) for c in DCOLS]
+h1[&#x27;kruskal_H&#x27;] = [k.statistic for k in kw]; h1[&#x27;kruskal_p&#x27;] = [k.pvalue for k in kw]
+h1 = h1.sort_values(&#x27;eta2&#x27;, ascending=False); h1.round(3)</pre><pre class="out">               dimension   eta2  iqr_within_cd_median  kruskal_H  kruskal_p
+8            Walkability  0.313                25.588   3203.059        0.0
+2                Culture  0.287                18.250   3879.465        0.0
+7        Scenic &amp; Visual  0.245                 9.400   3567.948        0.0
+11  Transit Connectivity  0.235                17.737   2929.884        0.0
+0           Architecture  0.233                12.388   3420.254        0.0
+5         Urban Vibrancy  0.228                17.100   3457.463        0.0
+10           Environment  0.194                27.400   1937.050        0.0
+6          Food &amp; Retail  0.192                33.425   2438.879        0.0
+9        Access &amp; Safety  0.133                25.650   1316.829        0.0
+1                 Nature  0.092                31.775   1124.282        0.0
+3          Quiet &amp; Relax  0.085                32.325    705.593        0.0
+4        Spatial Comfort  0.054                19.050    444.203        0.0</pre><pre class="code"><span class="cn">In [8]</span>
+cd_median = cdf.groupby(&#x27;cd&#x27;)[DCOLS].median().round(1)
+cd_median.columns = DIMS; cd_median.index = [CD_NAMES[i] for i in cd_median.index]
+fig, ax = plt.subplots(figsize=(11, 6))
+im = ax.imshow(cd_median.values, cmap=&#x27;YlGn&#x27;, vmin=0, vmax=100, aspect=&#x27;auto&#x27;)
+ax.set_xticks(range(12), DIMS, rotation=45, ha=&#x27;right&#x27;); ax.set_yticks(range(len(cd_median)), cd_median.index)
+for (i, j), v in np.ndenumerate(cd_median.values): ax.text(j, i, f&#x27;{v:.0f}&#x27;, ha=&#x27;center&#x27;, va=&#x27;center&#x27;, fontsize=7)
+fig.colorbar(im, label=&#x27;median percentile&#x27;); ax.set_title(&#x27;Median dimension score by community district&#x27;)
+fig.tight_layout(); fig.savefig(FIG / &#x27;ym3178_h1_district_medians.png&#x27;, dpi=200); plt.close(fig)
+print(&#x27;H1 verdict: every dimension differs between districts (Kruskal–Wallis p &lt; 1e-10):&#x27;, bool((h1.kruskal_p &lt; 1e-10).all()))</pre><pre class="out">H1 verdict: every dimension differs between districts (Kruskal–Wallis p &lt; 1e-10): True
+</pre><div class="nbmd"><h2>3. Twelve dimensions — or fewer?</h2>
+<p>The app asks walkers to weigh 12 dimensions. If they are strongly correlated, many sliders move the
+same underlying signal. Spearman correlation between dimension scores across the 10,533 segments,
+then a PCA on the standardized scores.</p></div><pre class="code"><span class="cn">In [10]</span>
+corr = gdf[DCOLS].corr(method=&#x27;spearman&#x27;); corr.index = corr.columns = DIMS
+Z = (gdf[DCOLS] - gdf[DCOLS].mean()) / gdf[DCOLS].std()
+eig = np.linalg.eigvalsh(np.cov(Z.dropna().T.values))[::-1]
+explained = eig / eig.sum(); cum = np.cumsum(explained)
+k80 = int(np.searchsorted(cum, 0.80) + 1)
+print(&#x27;variance explained by PC1..PC4:&#x27;, np.round(explained[:4], 3), &#x27;→&#x27;, k80, &#x27;components reach 80 %&#x27;)
+pairs = [(DIMS[i], DIMS[j], corr.iloc[i, j]) for i in range(12) for j in range(i + 1, 12)]
+top_pairs = sorted(pairs, key=lambda t: -abs(t[2]))[:6]; top_pairs</pre><pre class="out">variance explained by PC1..PC4: [0.388 0.107 0.102 0.085] → 6 components reach 80 %
+
+[(&#x27;Urban Vibrancy&#x27;, &#x27;Food &amp; Retail&#x27;, np.float64(0.7789282307875331)),
+ (&#x27;Food &amp; Retail&#x27;, &#x27;Access &amp; Safety&#x27;, np.float64(-0.653738938386965)),
+ (&#x27;Culture&#x27;, &#x27;Urban Vibrancy&#x27;, np.float64(0.6264342867156574)),
+ (&#x27;Culture&#x27;, &#x27;Food &amp; Retail&#x27;, np.float64(0.592508732601109)),
+ (&#x27;Food &amp; Retail&#x27;, &#x27;Transit Connectivity&#x27;, np.float64(0.583420638132384)),
+ (&#x27;Urban Vibrancy&#x27;, &#x27;Transit Connectivity&#x27;, np.float64(0.5638115196891003))]</pre><div class="nbmd"><h2>4. What does the data actually measure?</h2>
+<p><em>"Every dataset only tells the story of its own creation."</em> Two checks.</p>
+<p><strong>4a · Ground truth for Urban Vibrancy.</strong> The vibrancy score counts and diversifies OpenStreetMap
+places near a street. NYC DOT's bi-annual pedestrian counts (36 Manhattan count locations) are the
+only observed footfall in the pipeline and are kept out of the score on purpose, so they can test it.</p></div><pre class="code"><span class="cn">In [12]</span>
+v = gdf[gdf[&#x27;ped_flow_observed&#x27;].notna()][[&#x27;id&#x27;, &#x27;name&#x27;, &#x27;vibr_idx&#x27;, &#x27;d5&#x27;, &#x27;ped_flow_observed&#x27;]].copy()
+rho_idx = stats.spearmanr(v[&#x27;vibr_idx&#x27;], v[&#x27;ped_flow_observed&#x27;]); rho_dim = stats.spearmanr(v[&#x27;d5&#x27;], v[&#x27;ped_flow_observed&#x27;])
+print(f&#x27;{len(v)} DOT count locations · Spearman(vibrancy index, people/hour) = {rho_idx.statistic:.3f} (p={rho_idx.pvalue:.2f})&#x27;)
+print(f&#x27;Spearman(Urban Vibrancy score, people/hour) = {rho_dim.statistic:.3f}&#x27;)
+print(&#x27;vibrancy score range at count sites:&#x27;, v[&#x27;d5&#x27;].min(), &#x27;–&#x27;, v[&#x27;d5&#x27;].max(), &#x27;| share of count sites scoring ≥ 80:&#x27;, (v[&#x27;d5&#x27;] &gt;= 80).mean().round(2))</pre><pre class="out">36 DOT count locations · Spearman(vibrancy index, people/hour) = -0.022 (p=0.90)
+Spearman(Urban Vibrancy score, people/hour) = -0.028
+vibrancy score range at count sites: 59.8 – 99.9 | share of count sites scoring ≥ 80: 0.94
+</pre><div class="nbmd"><p>Reading: the rank correlation is essentially zero. Part of this is <strong>range restriction</strong>: DOT counts
+busy retail corridors, where nearly every street is already near the top of the vibrancy scale, so
+the test can only ask "which busy street is busiest", and OSM place counts cannot answer that.
+The score describes <em>where places are mapped</em>, not <em>where people walk</em>.</p>
+<p><strong>4b · Do the "safety" and "quiet" scores follow income?</strong> Access &amp; Safety is built from NYPD complaint
+reports and pedestrian-injury crashes; Quiet from 311 noise complaints. Both record <em>reporting</em>.
+Here each segment is joined to its 2020 census tract (midpoint-in-polygon) and compared with ACS
+2020–2024 median household income (table B19013, retrieved via the Census Reporter API).</p></div><pre class="code"><span class="cn">In [14]</span>
+acs = json.load(open(EXT / &#x27;acs2024_5yr_B19013_manhattan_tracts.json&#x27;))
+inc = pd.DataFrame([{&#x27;GEOID&#x27;: k.split(&#x27;US&#x27;)[1], &#x27;income&#x27;: v[&#x27;B19013&#x27;][&#x27;estimate&#x27;][&#x27;B19013001&#x27;],
+                     &#x27;moe&#x27;: v[&#x27;B19013&#x27;][&#x27;error&#x27;][&#x27;B19013001&#x27;]} for k, v in acs[&#x27;data&#x27;].items()])
+print(&#x27;ACS release:&#x27;, acs[&#x27;release&#x27;][&#x27;name&#x27;], &#x27;· tracts:&#x27;, len(inc), &#x27;· with income:&#x27;, inc[&#x27;income&#x27;].notna().sum())
+with zipfile.ZipFile(EXT / &#x27;cb_2023_36_tract_500k.zip&#x27;) as z: z.extractall(EXT / &#x27;tracts&#x27;)
+tracts = gpd.read_file(EXT / &#x27;tracts&#x27; / &#x27;cb_2023_36_tract_500k.shp&#x27;)
+tracts = tracts[tracts[&#x27;COUNTYFP&#x27;] == &#x27;061&#x27;].to_crs(&#x27;EPSG:4326&#x27;).merge(inc, on=&#x27;GEOID&#x27;, how=&#x27;left&#x27;)
+mid = gdf.copy(); mid[&#x27;geometry&#x27;] = gdf.to_crs(&#x27;EPSG:32618&#x27;).geometry.interpolate(0.5, normalized=True).to_crs(&#x27;EPSG:4326&#x27;)
+j = gpd.sjoin(mid[[&#x27;id&#x27;, &#x27;geometry&#x27;, &#x27;d3&#x27;, &#x27;d9&#x27;, &#x27;crime_k&#x27;, &#x27;noise_k&#x27;, &#x27;crash_k&#x27;, &#x27;d1&#x27;, &#x27;d0&#x27;]], tracts[[&#x27;GEOID&#x27;, &#x27;income&#x27;, &#x27;geometry&#x27;]], how=&#x27;left&#x27;, predicate=&#x27;within&#x27;)
+j = j.drop_duplicates(&#x27;id&#x27;)
+print(&#x27;segments matched to a tract:&#x27;, j[&#x27;GEOID&#x27;].notna().sum(), &#x27;of&#x27;, len(j))
+tr = j.groupby(&#x27;GEOID&#x27;).agg(n=(&#x27;id&#x27;, &#x27;size&#x27;), income=(&#x27;income&#x27;, &#x27;first&#x27;), safety=(&#x27;d9&#x27;, &#x27;mean&#x27;), quiet=(&#x27;d3&#x27;, &#x27;mean&#x27;),
+                             nature=(&#x27;d1&#x27;, &#x27;mean&#x27;), architecture=(&#x27;d0&#x27;, &#x27;mean&#x27;), crime_k=(&#x27;crime_k&#x27;, &#x27;mean&#x27;),
+                             noise_k=(&#x27;noise_k&#x27;, &#x27;mean&#x27;), crash_k=(&#x27;crash_k&#x27;, &#x27;mean&#x27;)).reset_index()
+tr = tr[(tr[&#x27;n&#x27;] &gt;= 5) &amp; tr[&#x27;income&#x27;].notna()]
+eq = {c: stats.spearmanr(tr[&#x27;income&#x27;], tr[c]) for c in [&#x27;safety&#x27;, &#x27;quiet&#x27;, &#x27;nature&#x27;, &#x27;architecture&#x27;, &#x27;crime_k&#x27;, &#x27;noise_k&#x27;, &#x27;crash_k&#x27;]}
+print(f&#x27;{len(tr)} tracts with ≥5 segments and an income estimate&#x27;)
+pd.DataFrame({k: {&#x27;spearman_rho&#x27;: round(r.statistic, 3), &#x27;p&#x27;: r.pvalue} for k, r in eq.items()}).T</pre><pre class="out">ACS release: ACS 2024 5-year · tracts: 310 · with income: 298
+segments matched to a tract: 10507 of 10533
+294 tracts with ≥5 segments and an income estimate
+
+              spearman_rho             p
+safety               0.045  4.447310e-01
+quiet                0.228  7.868591e-05
+nature              -0.062  2.923289e-01
+architecture         0.429  1.381504e-14
+crime_k             -0.187  1.260002e-03
+noise_k             -0.452  3.409311e-16
+crash_k              0.033  5.736903e-01</pre><pre class="code"><span class="cn">In [15]</span>
+tr[&#x27;income_q&#x27;] = pd.qcut(tr[&#x27;income&#x27;], 5, labels=[&#x27;lowest 20 %&#x27;, &#x27;2nd&#x27;, &#x27;3rd&#x27;, &#x27;4th&#x27;, &#x27;highest 20 %&#x27;])
+quint = tr.groupby(&#x27;income_q&#x27;, observed=True).agg(tracts=(&#x27;GEOID&#x27;, &#x27;size&#x27;), income_median=(&#x27;income&#x27;, &#x27;median&#x27;),
+                                                  safety=(&#x27;safety&#x27;, &#x27;mean&#x27;), quiet=(&#x27;quiet&#x27;, &#x27;mean&#x27;), nature=(&#x27;nature&#x27;, &#x27;mean&#x27;)).round(1)
+quint</pre><pre class="out">              tracts  income_median  safety  quiet  nature
+income_q                                                  
+lowest 20 %       59        38942.0    25.2   29.3    35.5
+2nd               59        73831.0    24.7   29.1    42.0
+3rd               58       121314.5    22.7   30.5    36.1
+4th               59       162143.0    23.6   31.2    36.4
+highest 20 %      59       206818.0    29.3   36.2    34.6</pre><div class="nbmd"><p><strong>4c · Trees are street trees.</strong> Found while exploring the map: the drives inside Central Park score
+only ~49 on Nature. The NYC Parks Forestry inventory records street trees, not park woodland, so
+streets fully inside parks have park adjacency = 1 but zero recorded trees.</p></div><pre class="code"><span class="cn">In [17]</span>
+inpark = gdf[gdf[&#x27;park_pct&#x27;] &gt;= 0.9]
+print(f&quot;{len(inpark)} segments ≥90 % inside parks; {int((inpark[&#x27;tree_km&#x27;] == 0).sum())} of them ({(inpark[&#x27;tree_km&#x27;] == 0).mean():.0%}) record zero trees&quot;)
+print(&#x27;median Nature score of those zero-tree park segments:&#x27;, inpark.loc[inpark[&#x27;tree_km&#x27;] == 0, &#x27;d1&#x27;].median())</pre><pre class="out">410 segments ≥90 % inside parks; 307 of them (75%) record zero trees
+median Nature score of those zero-tree park segments: 49.4
+</pre><div class="nbmd"><h2>5. H2 — What does the shortest route give up?</h2>
+<p>The STROLLANE route benchmark (<code>benchmarks/route_benchmark.py</code>, deterministic) asks the real routing
+engine for 19 hand-picked Manhattan trips × 12 dimensions = 228 runs, one dimension at weight 80,
+detour cap 25 %. Per run: the shortest route vs the route the engine ranks first.</p></div><pre class="code"><span class="cn">In [19]</span>
+bm = json.load(open(SRC / &#x27;benchmarks/route_benchmark.json&#x27;))
+runs = pd.DataFrame([{&#x27;pair&#x27;: r[&#x27;pair&#x27;], &#x27;area&#x27;: r[&#x27;area&#x27;], &#x27;dimension&#x27;: r[&#x27;dimension&#x27;], &#x27;bucket&#x27;: r[&#x27;length_bucket&#x27;],
+                      &#x27;short_m&#x27;: r[&#x27;shortest&#x27;][&#x27;distance_m&#x27;], &#x27;short_score&#x27;: r[&#x27;shortest&#x27;][&#x27;score&#x27;],
+                      &#x27;pref_m&#x27;: r[&#x27;preference&#x27;][&#x27;distance_m&#x27;], &#x27;pref_score&#x27;: r[&#x27;preference&#x27;][&#x27;score&#x27;],
+                      &#x27;detour_pct&#x27;: r[&#x27;preference&#x27;][&#x27;detour_pct&#x27;], &#x27;overlap&#x27;: r[&#x27;preference&#x27;][&#x27;overlap_with_shortest&#x27;],
+                      &#x27;same&#x27;: r[&#x27;same_as_shortest&#x27;], &#x27;gain&#x27;: r[&#x27;gain_points&#x27;]} for r in bm[&#x27;runs&#x27;]])
+s = bm[&#x27;summary&#x27;][&#x27;all&#x27;]
+print(f&quot;{s[&#x27;runs&#x27;]} runs · mean gain {s[&#x27;mean_gain&#x27;]} pts · mean detour {s[&#x27;mean_detour_pct&#x27;]} % · same as shortest {s[&#x27;same_as_shortest&#x27;]} · never worse: {s[&#x27;negative_gain&#x27;] == 0}&quot;)
+assert abs(runs[&#x27;gain&#x27;].mean() - s[&#x27;mean_gain&#x27;]) &lt; 0.06 and abs(runs[&#x27;detour_pct&#x27;].mean() - s[&#x27;mean_detour_pct&#x27;]) &lt; 0.06
+by_dim = runs.groupby(&#x27;dimension&#x27;).agg(gain=(&#x27;gain&#x27;, &#x27;mean&#x27;), detour=(&#x27;detour_pct&#x27;, &#x27;mean&#x27;), same=(&#x27;same&#x27;, &#x27;mean&#x27;), overlap=(&#x27;overlap&#x27;, &#x27;mean&#x27;)).round(2).sort_values(&#x27;gain&#x27;, ascending=False)
+by_len = runs.groupby(&#x27;bucket&#x27;).agg(runs=(&#x27;gain&#x27;, &#x27;size&#x27;), gain=(&#x27;gain&#x27;, &#x27;mean&#x27;), detour=(&#x27;detour_pct&#x27;, &#x27;mean&#x27;), same=(&#x27;same&#x27;, &#x27;mean&#x27;)).round(2)
+# extra test: is the gain larger on longer trips? (Spearman between shortest length and gain)
+rho_len = stats.spearmanr(runs[&#x27;short_m&#x27;], runs[&#x27;gain&#x27;])
+print(&#x27;gain vs trip length: Spearman&#x27;, round(rho_len.statistic, 3), &#x27;p =&#x27;, f&#x27;{rho_len.pvalue:.1e}&#x27;)
+by_dim, by_len</pre><pre class="out">228 runs · mean gain 6.8 pts · mean detour 3.6 % · same as shortest 57 · never worse: True
+
+gain vs trip length: Spearman 0.422 p = 2.9e-11
+
+(                       gain  detour  same  overlap
+ dimension                                         
+ Nature                13.21    5.61  0.05     0.39
+ Quiet &amp; Relax         11.74    4.87  0.11     0.33
+ Spatial Comfort        9.00    5.27  0.16     0.36
+ Transit Connectivity   8.89    4.21  0.37     0.45
+ Access &amp; Safety        7.00    3.76  0.21     0.43
+ Food &amp; Retail          6.58    4.03  0.16     0.38
+ Architecture           6.00    3.05  0.32     0.46
+ Walkability            5.63    2.68  0.11     0.38
+ Culture                4.95    3.50  0.26     0.39
+ Environment            4.84    3.64  0.37     0.41
+ Urban Vibrancy         2.63    1.45  0.37     0.60
+ Scenic &amp; Visual        1.63    0.79  0.53     0.66,
+                    runs  gain  detour  same
+ bucket                                     
+ long (≥ 3 km)        36  9.58    4.53  0.03
+ medium (1.5–3 km)   120  8.05    4.20  0.17
+ short (&lt; 1.5 km)     72  3.46    2.05  0.50)</pre><div class="nbmd"><h2>6. H3 — Do personal preferences change the chosen route?</h2>
+<p>New runs for this project, on the same engine in-process (no live server). How the engine ranks:
+<code>utility = Σ w·fit / Σ w − 0.4 × detour %</code>. Because the weights are divided by their sum, <strong>one
+preference alone is scale-free</strong> (weight 20 and weight 100 rank identically, checked below); what a
+walker can change is (a) <em>which</em> dimension, (b) the <em>balance</em> between two dimensions, (c) the detour cap.</p>
+<ol>
+<li><strong>Which dimension:</strong> 19 trips × 12 dimensions × detour cap {5, 10, 25 %}, plus a weight check.</li>
+<li><strong>Balance:</strong> two pairs in tension. <em>Food &amp; Retail vs Access &amp; Safety</em> (the most negatively correlated
+   pair, ρ = −0.65) and <em>Nature vs Culture</em>. Share of weight on the first ∈ {0, 25, 50, 75, 100 %}.</li>
+<li><strong>Three walkers, one trip:</strong> route geometry for three profiles on every trip, for the map.</li>
+</ol>
+<p>Note: the published benchmark in §5 was generated on network <code>nyc3-1efe6705</code>; the engine in this
+repository now runs <code>nyc3-eeafb331</code> (later OSM network fixes). Gains below are this re-run, not a
+reproduction of the published file.</p></div><pre class="code"><span class="cn">In [21]</span>
+sys.path.insert(0, str(SRC))
+from routing.engine import get_planner, DIMENSIONS, overlap  # noqa: E402
+assert list(DIMENSIONS) == DIMS
+planner = get_planner()
+pairs_od = json.load(open(SRC / &#x27;benchmarks/od_pairs.json&#x27;))[&#x27;pairs&#x27;]
+def plan(pair, weights, detour):
+    o, d = pair[&#x27;o&#x27;], pair[&#x27;d&#x27;]
+    res = planner.plan({&#x27;lon&#x27;: o[0], &#x27;lat&#x27;: o[1]}, {&#x27;lon&#x27;: d[0], &#x27;lat&#x27;: d[1]}, {&#x27;weights&#x27;: weights, &#x27;directions&#x27;: {}},
+                       {&#x27;max_minutes&#x27;: 100, &#x27;max_detour_pct&#x27;: detour, &#x27;avoid_detours&#x27;: True})
+    rts = res[&#x27;routes&#x27;]; shortest = next(r for r in rts if r[&#x27;objective&#x27;] == &#x27;shortest&#x27;)
+    feas = sorted((r for r in rts if r[&#x27;constraints&#x27;][&#x27;feasible&#x27;]), key=lambda r: r[&#x27;rank&#x27;])
+    return (feas[0] if feas else shortest), shortest
+
+t0 = time.time(); sweep = []
+for pair in pairs_od:
+    for dim in DIMS:
+        for cap in (5, 10, 25):
+            top, sh = plan(pair, {dim: 80}, cap)
+            sweep.append({&#x27;pair&#x27;: pair[&#x27;id&#x27;], &#x27;dimension&#x27;: dim, &#x27;cap&#x27;: cap, &#x27;sig&#x27;: top[&#x27;route_signature&#x27;],
+                          &#x27;same&#x27;: top[&#x27;route_signature&#x27;] == sh[&#x27;route_signature&#x27;], &#x27;detour&#x27;: top[&#x27;detour_percentage&#x27;],
+                          &#x27;gain&#x27;: top[&#x27;dimension_scores&#x27;][dim] - sh[&#x27;dimension_scores&#x27;][dim]})
+sw = pd.DataFrame(sweep); print(len(sw), &#x27;planner runs in&#x27;, round(time.time() - t0), &#x27;s&#x27;)
+# weight check: one dimension at weight 20 vs 100 picks the same route on every trip
+wchk = all(plan(p, {d: 20}, 25)[0][&#x27;route_signature&#x27;] == plan(p, {d: 100}, 25)[0][&#x27;route_signature&#x27;] for p in pairs_od for d in DIMS[:4])
+print(&#x27;single-preference weight 20 vs 100 → identical choice on all checked runs:&#x27;, wchk)
+caps = sw.groupby(&#x27;cap&#x27;).agg(changed=(&#x27;same&#x27;, lambda x: 1 - x.mean()), gain=(&#x27;gain&#x27;, &#x27;mean&#x27;), detour=(&#x27;detour&#x27;, &#x27;mean&#x27;)).round(3)
+distinct = sw[sw.cap == 25].groupby(&#x27;pair&#x27;)[&#x27;sig&#x27;].nunique()
+print(&#x27;distinct routes per trip from the 12 single-dimension preferences (cap 25 %): median&#x27;, distinct.median(), &#x27;range&#x27;, distinct.min(), &#x27;–&#x27;, distinct.max())
+caps</pre><pre class="out">684 planner runs in 20 s
+
+single-preference weight 20 vs 100 → identical choice on all checked runs: True
+distinct routes per trip from the 12 single-dimension preferences (cap 25 %): median 10.0 range 3 – 12
+
+     changed   gain  detour
+cap                        
+5      0.640  3.654   0.883
+10     0.719  4.803   1.777
+25     0.768  6.215   3.232</pre><pre class="code"><span class="cn">In [22]</span>
+BALANCE = [(&#x27;Food &amp; Retail&#x27;, &#x27;Access &amp; Safety&#x27;), (&#x27;Nature&#x27;, &#x27;Culture&#x27;)]
+bal = []
+for a, b in BALANCE:
+    for pair in pairs_od:
+        for share in (0, 25, 50, 75, 100):
+            wts = {k: v for k, v in ((a, share), (b, 100 - share)) if v &gt; 0}
+            top, sh = plan(pair, wts, 25)
+            bal.append({&#x27;pair_dims&#x27;: f&#x27;{a} vs {b}&#x27;, &#x27;trip&#x27;: pair[&#x27;id&#x27;], &#x27;share_a&#x27;: share, &#x27;sig&#x27;: top[&#x27;route_signature&#x27;],
+                        &#x27;score_a&#x27;: top[&#x27;dimension_scores&#x27;][a], &#x27;score_b&#x27;: top[&#x27;dimension_scores&#x27;][b], &#x27;detour&#x27;: top[&#x27;detour_percentage&#x27;]})
+bal = pd.DataFrame(bal)
+bal_curve = bal.groupby([&#x27;pair_dims&#x27;, &#x27;share_a&#x27;]).agg(score_a=(&#x27;score_a&#x27;, &#x27;mean&#x27;), score_b=(&#x27;score_b&#x27;, &#x27;mean&#x27;), detour=(&#x27;detour&#x27;, &#x27;mean&#x27;)).round(1)
+bal_distinct = bal.groupby([&#x27;pair_dims&#x27;, &#x27;trip&#x27;])[&#x27;sig&#x27;].nunique().groupby(&#x27;pair_dims&#x27;).agg([&#x27;mean&#x27;, &#x27;min&#x27;, &#x27;max&#x27;])
+print(bal_distinct); bal_curve</pre><pre class="out">                                      mean  min  max
+pair_dims                                           
+Food &amp; Retail vs Access &amp; Safety  3.842105    1    5
+Nature vs Culture                 3.684211    2    5
+
+                                          score_a  score_b  detour
+pair_dims                        share_a                          
+Food &amp; Retail vs Access &amp; Safety 0           74.8     31.5     3.4
+                                 25          77.1     29.8     1.3
+                                 50          79.7     27.6     0.9
+                                 75          82.5     25.3     1.7
+                                 100         84.2     20.9     4.2
+Nature vs Culture                0           45.3     90.1     2.2
+                                 25          50.5     89.1     1.5
+                                 50          53.9     88.4     2.6
+                                 75          57.6     87.1     5.0
+                                 100         58.7     84.2     5.9</pre><pre class="code"><span class="cn">In [23]</span>
+PROFILES = {&#x27;Hurried commuter&#x27;: None,
+            &#x27;Curious local&#x27;: {&#x27;Architecture&#x27;: 80, &#x27;Culture&#x27;: 80, &#x27;Food &amp; Retail&#x27;: 50},
+            &#x27;Quiet nature walker&#x27;: {&#x27;Nature&#x27;: 80, &#x27;Quiet &amp; Relax&#x27;: 80, &#x27;Environment&#x27;: 50}}
+trips = []
+for pair in pairs_od:
+    out = {&#x27;id&#x27;: pair[&#x27;id&#x27;], &#x27;from&#x27;: pair[&#x27;from&#x27;], &#x27;to&#x27;: pair[&#x27;to&#x27;], &#x27;area&#x27;: pair[&#x27;area&#x27;], &#x27;routes&#x27;: {}}
+    for name, wts in PROFILES.items():
+        if wts is None:
+            _, r = plan(pair, {&#x27;Nature&#x27;: 80}, 25)   # the shortest candidate from any call is the same path
+        else:
+            r, _ = plan(pair, wts, 25)
+        coords = [[round(x, 5), round(y, 5)] for x, y in r[&#x27;geometry&#x27;][&#x27;coordinates&#x27;]]
+        out[&#x27;routes&#x27;][name] = {&#x27;coords&#x27;: coords, &#x27;distance_m&#x27;: round(r[&#x27;distance_m&#x27;]), &#x27;minutes&#x27;: round(r[&#x27;estimated_duration_min&#x27;]),
+                               &#x27;detour_pct&#x27;: r[&#x27;detour_percentage&#x27;], &#x27;scores&#x27;: r[&#x27;dimension_scores&#x27;], &#x27;sig&#x27;: r[&#x27;route_signature&#x27;]}
+    trips.append(out)
+diff = sum(len({v[&#x27;sig&#x27;] for v in t[&#x27;routes&#x27;].values()}) for t in trips) / len(trips)
+print(&#x27;mean distinct routes among the 3 walkers per trip:&#x27;, round(diff, 2))</pre><pre class="out">mean distinct routes among the 3 walkers per trip: 2.42
+</pre><div class="nbmd"><h2>7. Export for the web page</h2>
+<p>Compact files the interactive page (<code>ym3178_final_story.html</code>) loads. Coordinates rounded to
+5 decimals (~1 m).</p></div><pre class="code"><span class="cn">In [25]</span>
+feat = []
+for _, r in gdf.iterrows():
+    c = [[round(x, 5), round(y, 5)] for x, y in r.geometry.coords]
+    feat.append({&#x27;type&#x27;: &#x27;Feature&#x27;, &#x27;geometry&#x27;: {&#x27;type&#x27;: &#x27;LineString&#x27;, &#x27;coordinates&#x27;: c},
+                 &#x27;properties&#x27;: {&#x27;n&#x27;: r[&#x27;name&#x27;], &#x27;cd&#x27;: None if pd.isna(r[&#x27;cd&#x27;]) else int(r[&#x27;cd&#x27;]),
+                                **{c2: (None if pd.isna(r[c2]) else round(float(r[c2]))) for c2 in DCOLS}, &#x27;o&#x27;: round(float(r[&#x27;overall&#x27;]))}})
+save(&#x27;segments.geojson&#x27;, {&#x27;type&#x27;: &#x27;FeatureCollection&#x27;, &#x27;features&#x27;: feat})
+save(&#x27;h1.json&#x27;, {&#x27;dims&#x27;: DIMS, &#x27;eta2&#x27;: {d: round(e, 3) for d, e in zip(h1.dimension, h1.eta2)},
+                 &#x27;cd_median&#x27;: {&#x27;rows&#x27;: list(cd_median.index), &#x27;values&#x27;: cd_median.values.tolist()}})
+save(&#x27;redundancy.json&#x27;, {&#x27;explained&#x27;: [round(x, 3) for x in explained], &#x27;k80&#x27;: k80,
+                         &#x27;corr&#x27;: corr.round(2).values.tolist(), &#x27;dims&#x27;: DIMS, &#x27;top_pairs&#x27;: [[a, b, round(c, 2)] for a, b, c in top_pairs]})
+save(&#x27;reality.json&#x27;, {&#x27;vibrancy&#x27;: {&#x27;rho&#x27;: round(rho_idx.statistic, 3), &#x27;n&#x27;: len(v),
+                                   &#x27;points&#x27;: [{&#x27;name&#x27;: n, &#x27;score&#x27;: float(sc), &#x27;flow&#x27;: round(fl)} for n, sc, fl in zip(v[&#x27;name&#x27;], v[&#x27;d5&#x27;], v[&#x27;ped_flow_observed&#x27;])]},
+                      &#x27;income&#x27;: {&#x27;tracts&#x27;: len(tr), &#x27;rho&#x27;: {k: round(r.statistic, 3) for k, r in eq.items()},
+                                 &#x27;points&#x27;: [{&#x27;income&#x27;: int(i), &#x27;safety&#x27;: round(s1, 1), &#x27;quiet&#x27;: round(q, 1)} for i, s1, q in zip(tr[&#x27;income&#x27;], tr[&#x27;safety&#x27;], tr[&#x27;quiet&#x27;])],
+                                 &#x27;quintiles&#x27;: quint.reset_index().astype({&#x27;income_q&#x27;: str}).to_dict(&#x27;records&#x27;)}})
+save(&#x27;h2.json&#x27;, {&#x27;summary&#x27;: bm[&#x27;summary&#x27;][&#x27;all&#x27;], &#x27;runs&#x27;: runs[[&#x27;pair&#x27;, &#x27;dimension&#x27;, &#x27;bucket&#x27;, &#x27;detour_pct&#x27;, &#x27;gain&#x27;, &#x27;same&#x27;, &#x27;overlap&#x27;, &#x27;short_m&#x27;]].to_dict(&#x27;records&#x27;),
+                 &#x27;by_dim&#x27;: by_dim.reset_index().to_dict(&#x27;records&#x27;), &#x27;by_len&#x27;: by_len.reset_index().to_dict(&#x27;records&#x27;), &#x27;rho_len&#x27;: round(rho_len.statistic, 3)})
+save(&#x27;h3.json&#x27;, {&#x27;caps&#x27;: caps.reset_index().to_dict(&#x27;records&#x27;), &#x27;weight_scale_free&#x27;: bool(wchk),
+                 &#x27;balance&#x27;: bal_curve.reset_index().to_dict(&#x27;records&#x27;), &#x27;balance_distinct&#x27;: bal_distinct.round(2).reset_index().to_dict(&#x27;records&#x27;), &#x27;distinct_median&#x27;: float(distinct.median()),
+                 &#x27;distinct_min&#x27;: int(distinct.min()), &#x27;distinct_max&#x27;: int(distinct.max()), &#x27;profiles&#x27;: {k: v for k, v in PROFILES.items()},
+                 &#x27;trips&#x27;: trips, &#x27;mean_distinct_profiles&#x27;: round(diff, 2)})</pre><pre class="out">wrote web/data/segments.geojson  (3388 KB)
+wrote web/data/h1.json  (1 KB)
+wrote web/data/redundancy.json  (1 KB)
+wrote web/data/reality.json  (15 KB)
+wrote web/data/h2.json  (36 KB)
+wrote web/data/h3.json  (182 KB)
+</pre></div></body></html>
