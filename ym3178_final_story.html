@@ -6,13 +6,24 @@
 <title>What the Shortest Walk Misses · Yizhang Mu (ym3178) · PLA6619</title>
 <meta name="description" content="Measuring 10,533 Manhattan streets with public data, and testing what that data cannot see.">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="web/story.css?v=4">
+<link rel="stylesheet" href="web/story.css?v=6">
 </head>
 <body>
 <header class="hero">
   <p class="kicker">PLA6619 Urban Data · Term project · Yizhang Mu (ym3178) · December 2026</p>
-  <h1>What the shortest walk misses</h1>
+  <h1>What the<br>shortest walk<br>misses</h1>
+  <div class="hero-grid">
   <p class="lede">Your map app sends you down the quickest street. I scored all 10,533 street segments in Manhattan on 12 qualities of a walk using public data. Then I tested three things: whether a slightly longer walk is really better, whose city the data describes, and what it can't see.</p>
+  <div class="rq">
+    <p class="rq-h">Research questions · hypotheses</p>
+    <ol>
+      <li><b>Where do walking qualities differ?</b> I expected them to vary across Manhattan. <a href="#h1">→ 3</a></li>
+      <li><b>Does the same trip offer better streets?</b> I expected a slightly longer route to score noticeably better than the shortest one. <a href="#h2">→ 1, 5</a></li>
+      <li><b>Do personal preferences change the route?</b> I expected different walkers to get different routes. <a href="#h3">→ 6</a></li>
+      <li><b>What do the scores really measure?</b> Every dataset tells the story of its own creation, so I checked each score against outside data. <a href="#reality">→ 7</a></li>
+    </ol>
+  </div>
+  </div>
   <div class="stats">
     <div><b>10,533</b><span>street segments</span></div>
     <div><b>18</b><span>public datasets</span></div>
@@ -127,6 +138,6 @@
 
 <div id="tip" class="tip" hidden></div>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="web/story.js?v=4"></script>
+<script src="web/story.js?v=6"></script>
 </body>
 </html>
