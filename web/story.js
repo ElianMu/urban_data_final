@@ -203,7 +203,7 @@ function incomeLine(r) {
 }
 const h1r = () => H1.rows[dim], h2r = () => H2.dims[dim];
 const ramp = () => `0<span class="ramp"></span>100 · ${DIMS[dim]}`;
-const STEPS = [
+const ALL = [
   { sec: 'Intro', title: 'Whose<br>city?', kicker: 'Walking data in Manhattan · Yizhang Mu (ym3178) · PLA6619 Fall 2026',
     num: () => N.toLocaleString(),
     txt: () => `<p>Manhattan street segments. Each one is scored 0–100 on twelve walking qualities built from ${H1.n_sources_loaded} public datasets.</p><p>Every dot on this page is one street. The same dots carry the whole story.</p>`,
@@ -285,6 +285,39 @@ const STEPS = [
 <p class="src">Data: NYC DCP LION; NYC Parks trees and properties; LPC landmark lots; NYC 311 noise; NYPD complaints and collisions; NYC DOT sidewalks, seating, curb ramps and pedestrian counts; waterfront access; MTA subway entrances; OpenStreetMap; ACS 2020–24 B19013 and B01003 via Census Reporter. Street scores from the STROLLANE pipeline.</p>`,
     legend: ramp, lay: b => L.map(b) }
 ];
+
+/* ---------- presentation mode (ym3178_presentation.html): 12 slides, ~3 minutes, with speaker notes ---------- */
+const DECK = document.body.dataset.mode === 'deck';
+const hp = () => { const r = H1.rows; return { tmin: pct(d3.min(r, d => d.eta2_tract)), tmax: pct(d3.max(r, d => d.eta2_tract)), cmax: pct(d3.max(r, d => d.eta2_cd)) }; };
+const IND = () => Object.fromEntries(H2.indicators.map(r => [r.indicator, r.rho_income]));
+const SLIDES = [
+  { i: 0, txt: () => `<p>Manhattan streets, each scored 0–100 on twelve walking qualities from ${H1.n_sources_loaded} public datasets. Whose city does this data describe?</p>`,
+    notes: () => `My question: what can public data tell us about Manhattan's walking environment, and whose city does it describe? I scored all ${N.toLocaleString()} street segments on twelve qualities from ${H1.n_sources_loaded} open datasets. Every dot is one street, and they stay on screen the whole time.` },
+  { i: 1, dim: 2, txt: () => `<p><b>Hypothesis:</b> public data can describe walking quality street by street, but part of what it shows is how the data was recorded.</p><p>Tested three ways: space (H1), income (H2), the record (H3).</p>`,
+    notes: () => `Here the streets are coloured by Culture. My hypothesis has two halves: the data is detailed enough to describe walking street by street, but part of the picture comes from what gets recorded. I test it three ways.` },
+  { i: 2, txt: () => `<p>Community districts explain only ${pct(h1r().eta2_cd)} of the variation in ${DIMS[dim]}.</p>`,
+    notes: () => `H1, space. Sort every street into its community district, the unit the city plans with: districts explain only ${pct(h1r().eta2_cd)} of the variation in ${DIMS[dim]}. White lines are the medians; the spread inside each district is huge.` },
+  { i: 3, txt: () => `<p>Census tracts explain ${pct(h1r().eta2_tract)}. Random groups of the same size: ${pct(h1r().eta2_tract_null)}.</p>`,
+    notes: () => `Same streets, grouped by census tract: ${pct(h1r().eta2_tract)}. Shuffle them into random groups of the same size and it falls to ${pct(h1r().eta2_tract_null)}, so this is not just because tracts are small.` },
+  { i: 5, txt: () => `<p>Tracts beat districts on all twelve qualities. <b>H1 supported.</b></p>`,
+    notes: () => { const h = hp(); return `Across all twelve qualities, tracts explain ${h.tmin} to ${h.tmax}, districts ${h.cmax} at most. Walking quality is a block-level pattern; district averages hide most of it.`; } },
+  { i: 6, txt: () => `<p>Richer tracts score higher on ${DIMS[dim]}.</p>`,
+    notes: () => `H2, income. Each street moves to its tract: across is median household income, up is the tract's ${DIMS[dim]} score. Rho is ${sgn(h2r().rho)}. Overall, ${H2.dims.filter(sig).length} of twelve qualities rise with income after correction, and none fall.` },
+  { i: 9, txt: () => `<p>What gets mapped tracks income. What is built barely does.</p>`,
+    notes: () => { const I = IND(); return `But look at what drives it. Landmarks, food places, venues, things that get mapped and listed, correlate with income up to ${sgn(d3.max(H2.mapped, k => I[k]))}. Street width, sidewalks, seating, junctions and street trees barely differ. Richer tracts may look better partly because more of them is on record.`; } },
+  { i: 10, txt: () => `<p>Noise complaints fall in richer tracts.</p>`,
+    notes: () => `H3, the record. Do some records measure who reports rather than what happens? Noise complaints per kilometre fall with income, rho ${sgn(H3.controls.noise_k.raw)}.` },
+  { i: 11, txt: () => `<p>Hold activity, street form and density equal: the gap widens.</p>`,
+    notes: () => { const c = H3.controls; return `Holding activity, food places, street width, highways, subway access and density equal, the income effect gets stronger: ${sgn(c.noise_k.controlled)}. Crime reports and crashes do the same. That is lower reporting, calmer streets, or both; this test cannot separate them.`; } },
+  { i: 13, txt: () => `<p>The vibrancy score does not know where people walk.</p>`,
+    notes: () => `Ground truth: at the ${H3.ped_truth.n} places where DOT counts pedestrians by hand, the vibrancy index, built from mapped places, has no relationship with the counts, rho ${sgn(H3.ped_truth.vibr_idx)}.` },
+  { i: 14, txt: () => `<p>Subway entrances do.</p>`,
+    notes: () => `Subway entrances do predict them, rho ${sgn(H3.ped_truth.sub_n)}. Infrastructure tells us more about footfall than listings.` },
+  { i: 16, dim: 2, txt: () => `<p>Public data describes walking block by block, but it describes richer tracts better, and some records measure who reports as much as what happens.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · Notebook, report and full story: elianmu.github.io/urban_data_final</p>`,
+    notes: () => `So: public data can describe Manhattan's walking environment at the block level. But it describes richer tracts better, through what gets mapped more than what is built, and some records reflect reporting. Limits: tract averages are not personal experience, and there is no sound or canopy data. Thank you.` }
+];
+let STEPS = DECK ? SLIDES.map(d => ({ ...ALL[d.i], txt: d.txt, notes: d.notes, chips: false, legend: ALL[d.i].legend,
+  dim: d.dim !== undefined ? d.dim : ALL[d.i].dim })) : ALL;
 function ctlRows(kind) {
   const NM = { noise_k: 'Noise complaints', crime_k: 'Crime reports', crash_k: 'Crashes' };
   return Object.entries(H3.controls).map(([k, c]) => ({ key: k, label: NM[k], v: c[kind], vt: sgn(c[kind]), col: PK }));
@@ -304,6 +337,23 @@ function buildChrome() {
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(step + 1); }
     if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); go(step - 1); }
   });
+  if (DECK) {
+    const notes = () => { document.body.classList.toggle('notes-on'); dispatchEvent(new Event('resize')); };
+    let t0 = null, run = false, acc0 = 0, iv;
+    const show = () => { const sec = Math.floor((acc0 + (run ? Date.now() - t0 : 0)) / 1000); $('timer').textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); };
+    const toggle = () => { if (run) { acc0 += Date.now() - t0; run = false; clearInterval(iv); } else { t0 = Date.now(); run = true; iv = setInterval(show, 250); } $('timer').classList.toggle('run', run); show(); };
+    addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if (k === 'n') notes();
+      if (k === 't') toggle();
+      if (k === 'r') { acc0 = 0; t0 = Date.now(); show(); }
+      if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      if (k === 'home') go(0); if (k === 'end') go(STEPS.length - 1);
+    });
+    $('timer').onclick = toggle; $('notesBtn').onclick = notes;
+    $('stage').addEventListener('click', e => { if (!e.target.closest('a,button')) go(step + 1); });
+    show();
+  }
   let acc = 0, lock = 0;
   addEventListener('wheel', e => { if (e.target.closest('#cap,.chips')) return; e.preventDefault(); const now = Date.now();
     if (now < lock) return; acc += e.deltaY; if (Math.abs(acc) > 40) { go(step + Math.sign(acc)); acc = 0; lock = now + 900; } }, { passive: false });
@@ -323,6 +373,7 @@ function render(soft) {
   const s = STEPS[step];
   $('title').innerHTML = s.title; $('kicker').textContent = s.kicker;
   $('num').textContent = s.num ? s.num() : ''; $('txt').innerHTML = s.txt(); $('legend').innerHTML = s.legend ? s.legend() : '';
+  if (DECK) $('notes').textContent = s.notes ? s.notes() : '';
   const ch = $('chips'); ch.hidden = !s.chips;
   ch.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.k === dim));
   const on = ch.querySelector('.on'); if (on && s.chips) on.scrollIntoView({ block: 'nearest', inline: 'center' });

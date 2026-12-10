@@ -89,3 +89,18 @@ h1{margin:0;font-weight:400;text-transform:uppercase;font-size:clamp(40px,6.2vw,
   #ov text{font-size:9px}
   #ov .lab,#ov .val{font-size:10px}
 }
+
+/* ---------- presentation mode ---------- */
+.deck #cap{width:min(36vw,480px)}
+.deck .num{font-size:clamp(56px,7vw,112px)}
+.deck .txt{font-size:clamp(17px,1.5vw,22px);line-height:1.4}
+.deck .txt .src{font-size:12px}
+.deck #stage{cursor:pointer}
+#notes{display:none;position:fixed;left:0;right:0;bottom:var(--bar);height:120px;z-index:6;background:rgba(10,10,10,.94);border-top:1px solid #333;
+  padding:12px 24px;font-size:16px;line-height:1.45;color:#e6e6e6;overflow:auto}
+.notes-on #notes{display:block}
+.notes-on #stage{bottom:calc(var(--bar) + 120px)}
+.txtbtn{width:auto!important;padding:0 8px;font:10px var(--font)!important;letter-spacing:.14em;text-transform:uppercase}
+.notes-on .txtbtn{background:var(--fg);color:#000}
+#timer{font-variant-numeric:tabular-nums;cursor:pointer;min-width:42px;text-align:right}
+#timer.run{color:var(--pink)}
