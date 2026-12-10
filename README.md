@@ -25,7 +25,7 @@ Your map app sends you down the quickest street. This project scores all 10,533 
 | `data/external/` | Outside data added for this project: ACS 2020–2024 median household income by census tract, and 2023 census tract boundaries. |
 | `figures/ym3178_h1_district_medians.png` | Static figure: median score of each quality by community district. |
 | `ym3178_README.txt` | Plain-text version of this catalog. |
-| *Presentation slides* | To be added for the 12/11 presentation. |
+| `ym3178_presentation.pptx`, `ym3178_presentation.pdf` | **Presentation slides** for the 12/11 talk (5 slides, 3 minutes; speaker script in the slide notes). |
 
 ## Reproduce
 

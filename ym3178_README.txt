@@ -32,4 +32,6 @@ figures/ym3178_h1_district_medians.png
 report/
     Source files (Markdown, HTML) of the methodology report PDF.
 
-Presentation slides: to be added for the 12/11 presentation.
+ym3178_presentation.pptx / ym3178_presentation.pdf
+    Presentation slides for the 12/11 talk (5 slides, 3 minutes). The
+    speaker script is in the slide notes of the .pptx.

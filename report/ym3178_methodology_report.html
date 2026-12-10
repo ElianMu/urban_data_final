@@ -235,12 +235,12 @@ interactive web page draws.</p>
 </tr>
 <tr>
 <td><strong>H3</strong> Personal preferences change the chosen route</td>
-<td>§6 – new sensitivity runs: preference weight × detour limit, and three walker profiles</td>
+<td>§6 – new routing runs: choice of dimension, balance between two dimensions, detour cap, three walker profiles</td>
 </tr>
 </tbody>
 </table>
-<p>Two critical checks sit between them (§3 redundancy of the 12 dimensions, §4 what the data really
-measures: a ground-truth test and an income test).</p>
+<p>Critical checks sit between them: §3 redundancy of the 12 dimensions; §4 what the data really
+measures (a ground-truth test, an income test and a tree-coverage check).</p>
 <p><strong>To run:</strong> set <code>STROLLANE_SRC</code> to the <code>src/</code> folder of a clone of github.com/ElianMu/strollane.
 The routing engine in §6 is pure-Python standard library and runs in-process.</p></div><pre class="code"><span class="cn">In [1]</span>
 import json, os, pathlib, sys, zipfile, statistics, time
@@ -259,7 +259,7 @@ SRC = pathlib.Path(os.environ.get(&#x27;STROLLANE_SRC&#x27;, REPO.parent / &#x27
 WEB = REPO / &#x27;web&#x27; / &#x27;data&#x27;; FIG = REPO / &#x27;figures&#x27;; EXT = REPO / &#x27;data&#x27; / &#x27;external&#x27;
 for p in (WEB, FIG): p.mkdir(parents=True, exist_ok=True)
 assert (SRC / &#x27;data/dimensions/manhattan/segments.geojson&#x27;).exists(), SRC
-print(&#x27;STROLLANE source:&#x27;, SRC)
+print(&#x27;STROLLANE source folder found:&#x27;, SRC.name)
 
 DIMS = [&#x27;Architecture&#x27;, &#x27;Nature&#x27;, &#x27;Culture&#x27;, &#x27;Quiet &amp; Relax&#x27;, &#x27;Spatial Comfort&#x27;, &#x27;Urban Vibrancy&#x27;,
         &#x27;Food &amp; Retail&#x27;, &#x27;Scenic &amp; Visual&#x27;, &#x27;Walkability&#x27;, &#x27;Access &amp; Safety&#x27;, &#x27;Environment&#x27;, &#x27;Transit Connectivity&#x27;]
@@ -271,7 +271,7 @@ CD_NAMES = {101: &#x27;Financial District&#x27;, 102: &#x27;Greenwich Village / 
 
 def save(name, obj):
     (WEB / name).write_text(json.dumps(obj, separators=(&#x27;,&#x27;, &#x27;:&#x27;), ensure_ascii=False))
-    print(f&#x27;wrote web/data/{name}  ({(WEB / name).stat().st_size / 1024:.0f} KB)&#x27;)</pre><pre class="out">STROLLANE source: /Users/elian/Downloads/strollane-live/src
+    print(f&#x27;wrote web/data/{name}  ({(WEB / name).stat().st_size / 1024:.0f} KB)&#x27;)</pre><pre class="out">STROLLANE source folder found: src
 </pre><div class="nbmd"><h2>1. Load the street segments</h2>
 <p>10,533 Manhattan street segments (NYC LION centerlines with highways, bridges, tunnels, ramps and
 ferry lines removed). Each carries 12 experience-dimension scores. A score is a <strong>percentile rank
@@ -645,7 +645,7 @@ save(&#x27;redundancy.json&#x27;, {&#x27;explained&#x27;: [round(x, 3) for x in 
 save(&#x27;reality.json&#x27;, {&#x27;vibrancy&#x27;: {&#x27;rho&#x27;: round(rho_idx.statistic, 3), &#x27;n&#x27;: len(v),
                                    &#x27;points&#x27;: [{&#x27;name&#x27;: n, &#x27;score&#x27;: float(sc), &#x27;flow&#x27;: round(fl)} for n, sc, fl in zip(v[&#x27;name&#x27;], v[&#x27;d5&#x27;], v[&#x27;ped_flow_observed&#x27;])]},
                       &#x27;income&#x27;: {&#x27;tracts&#x27;: len(tr), &#x27;rho&#x27;: {k: round(r.statistic, 3) for k, r in eq.items()},
-                                 &#x27;points&#x27;: [{&#x27;income&#x27;: int(i), &#x27;safety&#x27;: round(s1, 1), &#x27;quiet&#x27;: round(q, 1)} for i, s1, q in zip(tr[&#x27;income&#x27;], tr[&#x27;safety&#x27;], tr[&#x27;quiet&#x27;])],
+                                 &#x27;points&#x27;: [{&#x27;income&#x27;: int(i), &#x27;safety&#x27;: round(s1, 1), &#x27;quiet&#x27;: round(q, 1), &#x27;noise_k&#x27;: round(float(nk), 3)} for i, s1, q, nk in zip(tr[&#x27;income&#x27;], tr[&#x27;safety&#x27;], tr[&#x27;quiet&#x27;], tr[&#x27;noise_k&#x27;])],
                                  &#x27;quintiles&#x27;: quint.reset_index().astype({&#x27;income_q&#x27;: str}).to_dict(&#x27;records&#x27;)}})
 save(&#x27;h2.json&#x27;, {&#x27;summary&#x27;: bm[&#x27;summary&#x27;][&#x27;all&#x27;], &#x27;runs&#x27;: runs[[&#x27;pair&#x27;, &#x27;dimension&#x27;, &#x27;bucket&#x27;, &#x27;detour_pct&#x27;, &#x27;gain&#x27;, &#x27;same&#x27;, &#x27;overlap&#x27;, &#x27;short_m&#x27;]].to_dict(&#x27;records&#x27;),
                  &#x27;by_dim&#x27;: by_dim.reset_index().to_dict(&#x27;records&#x27;), &#x27;by_len&#x27;: by_len.reset_index().to_dict(&#x27;records&#x27;), &#x27;rho_len&#x27;: round(rho_len.statistic, 3)})
@@ -655,7 +655,7 @@ save(&#x27;h3.json&#x27;, {&#x27;caps&#x27;: caps.reset_index().to_dict(&#x27;re
                  &#x27;trips&#x27;: trips, &#x27;mean_distinct_profiles&#x27;: round(diff, 2)})</pre><pre class="out">wrote web/data/segments.geojson  (3388 KB)
 wrote web/data/h1.json  (1 KB)
 wrote web/data/redundancy.json  (1 KB)
-wrote web/data/reality.json  (15 KB)
+wrote web/data/reality.json  (20 KB)
 wrote web/data/h2.json  (36 KB)
 wrote web/data/h3.json  (182 KB)
 </pre></div></body></html>

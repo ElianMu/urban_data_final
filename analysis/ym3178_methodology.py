@@ -12,10 +12,10 @@
 # |---|---|
 # | **H1** Street features vary across Manhattan | §2 – how much of each dimension's spread lies *between* community districts |
 # | **H2** Same-endpoint walks differ in street features and distance | §5 – 228 routing runs: shortest route vs preference route |
-# | **H3** Personal preferences change the chosen route | §6 – new sensitivity runs: preference weight × detour limit, and three walker profiles |
+# | **H3** Personal preferences change the chosen route | §6 – new routing runs: choice of dimension, balance between two dimensions, detour cap, three walker profiles |
 #
-# Two critical checks sit between them (§3 redundancy of the 12 dimensions, §4 what the data really
-# measures: a ground-truth test and an income test).
+# Critical checks sit between them: §3 redundancy of the 12 dimensions; §4 what the data really
+# measures (a ground-truth test, an income test and a tree-coverage check).
 #
 # **To run:** set `STROLLANE_SRC` to the `src/` folder of a clone of github.com/ElianMu/strollane.
 # The routing engine in §6 is pure-Python standard library and runs in-process.
@@ -37,7 +37,7 @@ SRC = pathlib.Path(os.environ.get('STROLLANE_SRC', REPO.parent / 'strollane-live
 WEB = REPO / 'web' / 'data'; FIG = REPO / 'figures'; EXT = REPO / 'data' / 'external'
 for p in (WEB, FIG): p.mkdir(parents=True, exist_ok=True)
 assert (SRC / 'data/dimensions/manhattan/segments.geojson').exists(), SRC
-print('STROLLANE source:', SRC)
+print('STROLLANE source folder found:', SRC.name)
 
 DIMS = ['Architecture', 'Nature', 'Culture', 'Quiet & Relax', 'Spatial Comfort', 'Urban Vibrancy',
         'Food & Retail', 'Scenic & Visual', 'Walkability', 'Access & Safety', 'Environment', 'Transit Connectivity']
@@ -319,7 +319,7 @@ save('redundancy.json', {'explained': [round(x, 3) for x in explained], 'k80': k
 save('reality.json', {'vibrancy': {'rho': round(rho_idx.statistic, 3), 'n': len(v),
                                    'points': [{'name': n, 'score': float(sc), 'flow': round(fl)} for n, sc, fl in zip(v['name'], v['d5'], v['ped_flow_observed'])]},
                       'income': {'tracts': len(tr), 'rho': {k: round(r.statistic, 3) for k, r in eq.items()},
-                                 'points': [{'income': int(i), 'safety': round(s1, 1), 'quiet': round(q, 1)} for i, s1, q in zip(tr['income'], tr['safety'], tr['quiet'])],
+                                 'points': [{'income': int(i), 'safety': round(s1, 1), 'quiet': round(q, 1), 'noise_k': round(float(nk), 3)} for i, s1, q, nk in zip(tr['income'], tr['safety'], tr['quiet'], tr['noise_k'])],
                                  'quintiles': quint.reset_index().astype({'income_q': str}).to_dict('records')}})
 save('h2.json', {'summary': bm['summary']['all'], 'runs': runs[['pair', 'dimension', 'bucket', 'detour_pct', 'gain', 'same', 'overlap', 'short_m']].to_dict('records'),
                  'by_dim': by_dim.reset_index().to_dict('records'), 'by_len': by_len.reset_index().to_dict('records'), 'rho_len': round(rho_len.statistic, 3)})
