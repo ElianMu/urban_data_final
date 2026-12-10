@@ -292,6 +292,26 @@ save('h3.json', {'tracts': len(tr), 'controls': ctl, 'control_vars': CTRL, 'ped_
                  'ped_points': [{'name': n, 'flow': round(float(f)), 'vibr': round(float(a), 3), 'sub': round(float(s), 2)}
                                 for n, f, a, s in zip(v['name'], v.ped_flow_observed, v.vibr_idx, v.sub_n)],
                  'park': park})
+# One record per street segment for the animated story: the same 10,533 dots move from the map
+# to each chart. x/y = segment midpoint in UTM 18N metres (relative to the south-west corner).
+mxy = mid.to_crs('EPSG:32618').geometry
+x0, y0 = mxy.x.min(), mxy.y.min()
+gids = sorted(gdf.GEOID.dropna().unique())
+gidx = {g: i for i, g in enumerate(gids)}
+used = set(tr.GEOID)
+tinc = tracts.set_index('GEOID')['income']
+names = sorted(gdf['name'].fillna('').unique()); nidx = {n: i for i, n in enumerate(names)}
+ped = gdf.ped_flow_observed
+save('story.json', {
+    'x': [int(round(v - x0)) for v in mxy.x], 'y': [int(round(v - y0)) for v in mxy.y],
+    'cd': [-1 if pd.isna(c) else int(c) for c in gdf.cd],
+    'tract': [-1 if pd.isna(g) else gidx[g] for g in gdf.GEOID],
+    'd': [[-1 if pd.isna(v) else int(round(v)) for v in gdf[c]] for c in DCOLS],
+    'name': names, 'nm': [nidx[n] for n in gdf['name'].fillna('')],
+    'park': [int(p >= 0.9) for p in gdf.park_pct.fillna(0)], 'notree': [int(t == 0) for t in gdf.tree_km.fillna(-1)],
+    'ped': [None if pd.isna(f) else int(round(f)) for f in ped],
+    'pedv': {str(i): [round(float(gdf.vibr_idx.iloc[i]), 3), round(float(gdf.sub_n.iloc[i]), 2)] for i in np.flatnonzero(ped.notna().values)},
+    'tracts': [{'g': g, 'inc': None if pd.isna(tinc.get(g)) else int(tinc.get(g)), 'used': g in used} for g in gids]})
 json.dump({'h1': h1.round(4).to_dict('records'), 'h2': h2.round(4).to_dict('records'), 'h3_income': ir.round(4).to_dict('records'),
            'tracts': len(tr), 'controls': ctl, 'ped_truth': vt, 'park': park}, open(REPO / 'analysis' / 'ym3178_results.json', 'w'), indent=1)
 print('wrote analysis/ym3178_results.json')

@@ -2,124 +2,39 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Whose City Does Walking Data Describe? · Yizhang Mu (ym3178) · PLA6619</title>
-<meta name="description" content="Public data scores every Manhattan street for walking. Three tests show whose city that data describes.">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="web/story.css?v=7">
+<meta name="description" content="10,533 Manhattan streets scored from public data. The same dots move through three tests of whose city that data describes.">
+<link rel="stylesheet" href="web/story.css?v=8">
 </head>
 <body>
-<header class="hero">
-  <p class="kicker">PLA6619 Urban Data · Term project · Yizhang Mu (ym3178) · December 2026</p>
-  <h1>Whose city<br>does walking<br>data describe?</h1>
-  <div class="hero-grid">
-  <p class="lede">New York publishes an enormous amount of street data: trees, landmarks, shops, complaints, crashes. I turned <span data-k="src"></span> public datasets into <span data-k="ind"></span> indicators and 12 walking qualities for every street in Manhattan. Then I asked what that picture really shows.</p>
-  <div class="rq">
-    <p class="rq-h">Main hypothesis</p>
-    <p class="main-h">Public data can describe walking quality street by street, but part of the city it draws comes from how the data was recorded, not from the street itself.</p>
-    <ol>
-      <li><b>Space.</b> Walking quality comes in patches of a few blocks, not whole neighbourhoods. <a href="#h1">→ H1</a></li>
-      <li><b>Society.</b> Higher-income tracts score higher on walking quality. <a href="#h2">→ H2</a></li>
-      <li><b>Data.</b> Indicators built from complaints or records reflect who records them, not only the street. <a href="#h3">→ H3</a></li>
-    </ol>
-  </div>
-  </div>
-  <div class="stats">
-    <div><b data-k="seg"></b><span>street segments</span></div>
-    <div><b data-k="src"></b><span>public datasets</span></div>
-    <div><b><span data-k="ind"></span> → 12</b><span>indicators → walking qualities</span></div>
-    <div><b data-k="tracts"></b><span>census tracts with income data</span></div>
-  </div>
-</header>
-
-<main>
-<section id="streets">
-  <div class="text">
-    <p class="step">0 · The street map</p>
-    <h2>Every street, scored on 12 qualities</h2>
-    <p>Each line is one block. Its colour is a <b>percentile</b>: 90 means the street scores higher than 90 % of the 77,349 streets in Manhattan, Brooklyn and western Queens. Choose a quality and read what to notice.</p>
-  </div>
-  <div class="chips" id="dimChips"></div>
-  <p class="notice" id="notice"></p>
-  <div class="mapwrap"><div id="streetMap" class="map tall"></div>
-    <div class="legend" id="streetLegend"></div></div>
-  <p class="note">Hover a street for its score. Each quality combines indicators measured along the street centreline: distance-weighted counts of trees, landmarks, cultural venues, shops, complaints, crashes, subway entrances, plus street width and sidewalks.</p>
-</section>
-
-<section id="h1">
-  <div class="text">
-    <p class="step">H1 · Space</p>
-    <h2>Walking quality comes in patches of a few blocks</h2>
-    <p>I first expected quality to change street by street, regardless of neighbourhood. Half right. Manhattan's <b data-k="ncd"></b> community districts explain only <b data-k="h1.cd"></b> of the variation: big districts are mixed. But <b data-k="ntract"></b> census tracts, a few blocks each, explain <b data-k="h1.tr"></b>. Random groups of the same size explain about <b data-k="h1.null"></b>. So quality clusters, just at a much finer scale than a neighbourhood.</p>
-  </div>
-  <figure><figcaption>Share of each quality's variation that lies between areas (η²). Hover a row.</figcaption>
-    <div class="key"><span><i class="dot" style="background:#6c6c69"></i>community districts</span><span><i class="dot" style="background:#d7ff3d"></i>census tracts</span><span><i class="dash"></i>random groups of tract size</span></div>
-    <div id="etaChart" class="chart"></div></figure>
-  <p class="note">Nature, Spatial Comfort and Quiet are the patchiest; Environment is the most tract-bound because it mostly measures distance to a highway.</p>
-</section>
-
-<section id="h2">
-  <div class="text">
-    <p class="step">H2 · Society</p>
-    <h2>Richer tracts score higher on what is mapped, not what is built</h2>
-    <p>Across <b data-k="tracts"></b> tracts, median household income rises with <b data-k="h2.nsig"></b> of the 12 qualities, led by Architecture, Urban Vibrancy, Food &amp; Retail and Culture. The rest show no reliable link. Look at what drives it: landmark designations and mapped shops follow income. Sidewalks, street width, seating, junctions and street trees do not.</p>
-  </div>
-  <div class="two">
-    <figure><figcaption>Spearman ρ between tract income and each quality. Bright = significant after correcting for 12 tests.</figcaption><div id="rhoChart" class="chart"></div></figure>
-    <figure><figcaption>Each dot is one tract. Pick a quality.</figcaption>
-      <div class="controls"><label>Quality <select id="incSel"></select></label></div>
-      <div id="incChart" class="chart"></div><p class="note" id="incNote"></p></figure>
-  </div>
-  <div class="split">
-    <div><h3>Follows income · mapped or designated</h3><div id="mappedBars"></div></div>
-    <div><h3>Does not · the built street</h3><div id="builtBars"></div></div>
-  </div>
-</section>
-
-<section id="h3">
-  <div class="text">
-    <p class="step">H3 · Data</p>
-    <h2>Some data records who reports, not only the street</h2>
-    <p>Three checks of what the records actually record.</p>
-  </div>
-  <div class="three">
-    <figure><figcaption><b>Complaints.</b> Effect of income on each count: raw, and with street activity, road width, highways, subway access and residential density held fixed.</figcaption><div id="ctlChart" class="chart"></div>
-      <p class="note">Poorer tracts file more 311 noise complaints than their streets predict (β <span data-k="h3.noise"></span>). But crime and crash reports also follow income once the controls are in, so this cannot fully separate real noise from reporting. Noise is the strongest case, not a proof.</p></figure>
-    <figure><figcaption><b>Foot traffic.</b> People counted per hour at <span data-k="h3.nped"></span> NYC DOT count sites.</figcaption>
-      <div class="controls" id="pedToggle"></div><div id="pedChart" class="chart"></div>
-      <p class="note">The vibrancy score counts mapped places, and it does not track real pedestrians (ρ <span data-k="h3.vib"></span>). Subway entrances do (ρ <span data-k="h3.sub"></span>).</p></figure>
-    <figure><figcaption><b>Trees.</b> Streets lying at least 90 % inside a park.</figcaption><div id="treeChart" class="chart"></div>
-      <p class="note">The city's tree census counts street trees, not park woods. Park drives with zero recorded trees get a median Nature score of only <span data-k="h3.nat"></span>.</p></figure>
-  </div>
-</section>
-
-<section id="limits">
-  <div class="text">
-    <p class="step">Conclusion</p>
-    <h2>Walking data maps what the city records</h2>
-    <p>Public data does describe real street patterns, block by block. But designations, listings and complaints carry the shape of who designates, lists and complains. The built features I tested (width, sidewalks, seating, junctions, street trees) barely differ by income.</p>
-  </div>
-  <div class="limits">
-    <h3>What this study cannot say</h3>
-    <ul>
-      <li><b>Scale</b>Results depend on the areas chosen. Districts and tracts give different answers, and other boundaries would too.</li>
-      <li><b>Places, not people</b>Tract averages say nothing about individual residents or walkers.</li>
-      <li><b>Cause</b>The complaint test holds a few street features fixed, but it cannot tell a truly louder street from more frequent calling.</li>
-      <li><b>Missing senses</b>No sound measurements, no tree canopy, and no walker has yet rated these streets.</li>
-    </ul>
-  </div>
-  <p class="links"><a class="btn" href="analysis/ym3178_methodology.ipynb">Methodology notebook</a>
-     <a class="btn ghost" href="ym3178_methodology_report.pdf">Methodology report (PDF)</a></p>
-</section>
+<main id="stage">
+  <canvas id="dots" aria-hidden="true"></canvas>
+  <svg id="ov" aria-hidden="true"></svg>
+  <header id="head">
+    <p class="kicker" id="kicker"></p>
+    <h1 id="title"></h1>
+    <div id="chips" class="chips" role="group" aria-label="Walking quality"></div>
+  </header>
+  <section id="cap" aria-live="polite">
+    <p class="num" id="num"></p>
+    <div class="txt" id="txt"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+  <p id="hint">Scroll, swipe or press → to move through the story</p>
+  <div id="tip" class="tip" hidden></div>
 </main>
 
-<footer>
-  <p><b>Data:</b> NYC DCP LION; NYC Parks Forestry Trees &amp; Parks Properties; LPC Individual Landmark Lots; NYC 311 noise (Oct 2025 – Oct 2026); NYPD complaints and collisions; NYC DOT sidewalks, seating, curb ramps and bi-annual pedestrian counts; Waterfront Public Access Areas; MTA subway entrances; OpenStreetMap places and walking network; U.S. Census Bureau ACS 2020–2024 5-year B19013 (income) and B01003 (population) via Census Reporter; Census 2023 cartographic tract boundaries. Street scores from the STROLLANE data pipeline. Full citations are in the methodology report.</p>
-  <p>Basemap © OpenStreetMap contributors © CARTO. Yizhang Mu (ym3178), Columbia GSAPP, PLA6619 Fall 2026.</p>
-</footer>
+<nav id="bar" aria-label="Story steps">
+  <span id="count"></span>
+  <span id="sec"></span>
+  <span id="ticks"></span>
+  <button id="prev" aria-label="Previous step">←</button>
+  <button id="next" aria-label="Next step">→</button>
+</nav>
 
-<div id="tip" class="tip" hidden></div>
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="web/story.js?v=7"></script>
+<noscript><p class="nojs">This story needs JavaScript. Every result is also in the methodology report (ym3178_methodology_report.pdf).</p></noscript>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="web/story.js?v=8"></script>
 </body>
 </html>

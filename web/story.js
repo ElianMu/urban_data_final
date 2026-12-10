@@ -1,180 +1,412 @@
-'use strict';
-/* Whose City Does Walking Data Describe? — interactive story. Yizhang Mu (ym3178), PLA6619.
-   Every number shown is read from web/data/*.json, written by analysis/ym3178_methodology.ipynb. */
-const DATA = 'web/data/';
-const C = { ink: '#f2f2f0', ink2: '#a3a3a0', ink3: '#6c6c69', grid: '#202020', dim: '#3a3a3a', bg: '#0a0a0a', accent: '#d7ff3d', warm: '#ff7a3d' };
-const RAMP = ['#27301f', '#3d5624', '#5d8527', '#88b52b', '#b4df33', '#e9ff8a'];
-const BASEMAP = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
-const IND = { lpc_k: 'Landmark lots', food_k: 'Food places (OSM)', vibr_idx: 'Vibrancy index (OSM places)', cult_k: 'Cultural venues',
-  width_ft: 'Street width', sidewalk_pct: 'Sidewalk share', seat_access_m: 'Distance to seating', inter_n: 'Junctions', tree_km: 'Street trees per km' };
-/* short qualitative pointers; every number in the caption is added from the data below */
-const NOTICE = { 'Nature': 'Park drives look low: the tree census counts street trees, not park woods.',
-  'Quiet & Relax': 'Built from 311 noise complaints, so it partly ranks who calls.',
-  'Access & Safety': 'Built from crime reports and crashes, not divided by how many people walk there.',
-  'Environment': 'Mostly distance to a highway, so whole tracts share one value.',
-  'Urban Vibrancy': 'Counts mapped places, not people: see H3.',
-  'Architecture': 'Landmark designations: the quality most tied to income.',
-  'Transit Connectivity': 'Subway entrances: the one indicator that tracks real foot traffic.' };
-const tip = document.getElementById('tip');
-const fmt = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
-const pct = v => `${Math.round(v * 100)} %`;
-const range = a => `${Math.round(Math.min(...a) * 100)}–${Math.round(Math.max(...a) * 100)} %`;
-function showTip(html, x, y) { tip.innerHTML = html; tip.hidden = false; const w = tip.offsetWidth;
-  tip.style.left = Math.min(window.innerWidth - w - 8, x + 14) + 'px'; tip.style.top = (y + 14) + 'px'; }
-function hideTip() { tip.hidden = true; }
-const NS = 'http://www.w3.org/2000/svg';
-function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; }
-function txt(parent, x, y, s, attrs = {}) { const t = el('text', { x, y, ...attrs }, parent); t.textContent = s; return t; }
-function svgBox(host, w, h) { host.innerHTML = ''; return el('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img' }, host); }
-function hover(node, html) { node.addEventListener('mousemove', e => showTip(html, e.clientX, e.clientY)); node.addEventListener('mouseleave', hideTip); }
-const cw = (id, min = 300) => Math.max(min, Math.round(document.getElementById(id).clientWidth || 700));
-const scale = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
-const narrow = () => window.innerWidth < 560;
+/* Whose city does walking data describe? — one dot per street segment (10,533). The dots never
+   leave the page: each step moves them from the map into the next chart. Every number shown is read
+   from web/data/*.json, which the methodology notebook writes. */
+(() => {
+const $ = id => document.getElementById(id);
+const sgn = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const pct = v => Math.round(v * 100) + '%';
+const qf = q => q < 0.001 ? '< 0.001' : '= ' + q.toFixed(q < 0.01 ? 3 : 2);
+const PINK = '#ff4f8b';
+const RAMP = d3.interpolateRgbBasis(['#24232c', '#5a2347', '#b8326a', '#ff4f8b', '#ffd6e5']);
+const LUT = d3.range(101).map(v => { const c = d3.rgb(RAMP(v / 100)); return [c.r, c.g, c.b]; });
+const rgb = h => { const c = d3.rgb(h); return [c.r, c.g, c.b]; };
+const GREY = rgb('#8a8a8a'), DIMG = rgb('#3a3a3a'), WHITE = [255, 255, 255], PK = rgb(PINK);
 
-Promise.all(['h1', 'h2', 'h3'].map(n => fetch(DATA + n + '.json').then(r => r.json())))
-  .then(([h1, h2, h3]) => {
-    const nullMean = h1.rows.reduce((s, r) => s + r.eta2_tract_null, 0) / h1.rows.length;
-    const bind = { seg: h1.n_segments.toLocaleString('en-US'), src: h1.n_sources_loaded, ind: h1.n_indicators, tracts: h2.tracts,
-      ncd: h1.n_cd, ntract: h1.n_tract, 'h1.cd': range(h1.rows.map(r => r.eta2_cd)), 'h1.tr': range(h1.rows.map(r => r.eta2_tract)), 'h1.null': pct(nullMean),
-      'h2.nsig': h2.dims.filter(d => d.q < 0.05).length, 'h3.noise': fmt(h3.controls.noise_k.controlled), 'h3.nped': h3.ped_truth.n,
-      'h3.vib': fmt(h3.ped_truth.vibr_idx), 'h3.sub': fmt(h3.ped_truth.sub_n), 'h3.nat': h3.park.median_nature.toFixed(1) };
-    document.querySelectorAll('[data-k]').forEach(n => { n.textContent = bind[n.dataset.k] ?? '?'; });
-    const draw = () => { etaChart(h1, nullMean); rhoChart(h2); incChart(h2); indBars(h2); ctlChart(h3); pedChart(h3); treeChart(h3); };
-    draw(); streetMap(h1, h2);
-    let w = window.innerWidth; window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - w) > 40) { w = window.innerWidth; draw(); } });
+let S, H1, H2, H3, N, DIMS;
+let dim = 2;                          // selected quality (index into DIMS); Culture to start
+let step = 0, W = 0, Hh = 0, DPR = 1;
+const cv = $('dots'), ctx = cv.getContext('2d'), svg = d3.select('#ov');
+
+/* ---------- per-dot state ---------- */
+let cx, cy, sx, sy, tx, ty, cc, sc, tc, cs, ss, ts, dl, u1, u2, u3, perm;
+let anim = null;
+
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+Promise.all(['story', 'h1', 'h2', 'h3'].map(n => fetch(`web/data/${n}.json`).then(r => r.json())))
+  .then(([s, a, b, c]) => { S = s; H1 = a; H2 = b; H3 = c; init(); });
+
+/* ---------- derived data ---------- */
+let tmean, nmean, cdOrder, xmax, ymax, pedIdx;
+function derive() {
+  DIMS = H1.dims; N = S.x.length;
+  xmax = d3.max(S.x); ymax = d3.max(S.y);
+  const T = S.tracts.length;
+  // tract means (unweighted, as in the notebook) and random-group means for the H1 null
+  const rnd = mulberry(42), shuf = S.tract.slice();
+  for (let i = shuf.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [shuf[i], shuf[j]] = [shuf[j], shuf[i]]; }
+  const means = lab => DIMS.map((_, k) => {
+    const sum = new Float64Array(T), n = new Float64Array(T);
+    for (let i = 0; i < N; i++) { const t = lab[i], v = S.d[k][i]; if (t >= 0 && v >= 0) { sum[t] += v; n[t]++; } }
+    return { m: Array.from(sum, (s, t) => n[t] ? s / n[t] : -1), n: Array.from(n) };
   });
+  tmean = means(S.tract); nmean = means(shuf);
+  // districts ordered by median score, per quality
+  const cds = [...new Set(S.cd)].filter(c => c > 0).sort((a, b) => a - b);
+  cdOrder = DIMS.map((_, k) => cds.map(c => {
+    const v = []; for (let i = 0; i < N; i++) if (S.cd[i] === c && S.d[k][i] >= 0) v.push(S.d[k][i]);
+    return { c, med: d3.median(v) };
+  }).sort((a, b) => a.med - b.med));
+  pedIdx = Object.keys(S.pedv).map(Number);
+  const r = mulberry(7);
+  u1 = new Float32Array(N); u2 = new Float32Array(N); u3 = new Float32Array(N);
+  for (let i = 0; i < N; i++) { u1[i] = r(); u2[i] = r(); u3[i] = r(); }
+  perm = d3.shuffle(d3.range(N), r);
+}
 
-/* 0 · street map with a "what to notice" caption per quality */
-function streetMap(h1, h2) {
-  const dims = h1.dims, chips = document.getElementById('dimChips'), notice = document.getElementById('notice');
-  const keys = [['o', 'Overall'], ...dims.map((d, i) => ['d' + i, d])];
-  let cur = 'd1';
-  keys.forEach(([k, lab]) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = lab; b.dataset.k = k;
-    b.setAttribute('aria-pressed', k === cur); b.onclick = () => { cur = k; chips.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x.dataset.k === cur)); paint(); };
-    chips.appendChild(b); });
-  const lg = document.getElementById('streetLegend');
-  lg.innerHTML = `<div id="lgTitle"></div><div class="ramp" style="background:linear-gradient(90deg,${RAMP.join(',')})"></div><div class="ends"><span>0 · lowest</span><span>100 · highest</span></div><div style="margin-top:4px"><i class="sw" style="background:#333"></i>no data</div>`;
-  const map = new maplibregl.Map({ container: 'streetMap', style: BASEMAP, center: [-73.966, 40.781], zoom: 11 + Math.log2(cw('streetMap', 300) * 0.92 / 727), bearing: -61, attributionControl: { compact: true }, cooperativeGestures: true });
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
-  function color() { return ['case', ['==', ['get', cur], null], '#333333', ['interpolate', ['linear'], ['get', cur], 0, RAMP[0], 20, RAMP[1], 40, RAMP[2], 60, RAMP[3], 80, RAMP[4], 100, RAMP[5]]]; }
-  function paint() {
-    const lab = keys.find(k => k[0] === cur)[1];
-    document.getElementById('lgTitle').textContent = lab + ' · percentile';
-    if (cur === 'o') notice.innerHTML = '<b>What to notice:</b> the overall score averages all 12 qualities. Pick one quality to see the patches.';
-    else { const r = h1.rows.find(x => x.dimension === lab), s = h2.dims.find(x => x.dimension === lab);
-      notice.innerHTML = `<b>What to notice:</b> ${NOTICE[lab] ? NOTICE[lab] + ' ' : ''}Tracts explain ${pct(r.eta2_tract)} of its variation, districts ${pct(r.eta2_cd)}. Income ρ ${fmt(s.rho)}${s.q < 0.05 ? '' : ' (not significant)'}.`; }
-    if (map.getLayer('seg')) map.setPaintProperty('seg', 'line-color', color()); }
-  map.on('load', () => {
-    map.addSource('seg', { type: 'geojson', data: DATA + 'segments.geojson' });
-    map.addLayer({ id: 'seg', type: 'line', source: 'seg', paint: { 'line-color': color(), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.1, 14, 2.6, 16, 5] }, layout: { 'line-cap': 'round' } });
-    map.addLayer({ id: 'seg-hit', type: 'line', source: 'seg', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 12 } });
-    paint();
-    map.on('mousemove', 'seg-hit', e => { const p = e.features[0].properties; map.getCanvas().style.cursor = 'pointer';
-      const v = p[cur]; const lab = keys.find(k => k[0] === cur)[1];
-      showTip(`<b>${p.n || 'Unnamed street'}</b><br>${lab}: ${v === null || v === undefined || v === 'null' ? 'no data' : Math.round(v)}`, e.originalEvent.clientX, e.originalEvent.clientY); });
-    map.on('mouseleave', 'seg-hit', () => { map.getCanvas().style.cursor = ''; hideTip(); });
+/* ---------- plot box: the free area not covered by the text ---------- */
+const mobile = () => W <= 820;
+function box() {
+  const head = $('head').getBoundingClientRect(), cap = $('cap').getBoundingClientRect();
+  if (mobile()) return { x0: 16, x1: W - 16, y0: head.bottom + 14, y1: Math.max(head.bottom + 160, cap.top - 14) };
+  return { x0: Math.max(head.right, cap.right) + 48, x1: W - 40, y0: 44, y1: Hh - 44 };
+}
+function mapXY(b) {
+  const pad = 6, bw = b.x1 - b.x0 - pad * 2, bh = b.y1 - b.y0 - pad * 2, k = Math.min(bw / xmax, bh / ymax);
+  const ox = b.x0 + pad + (bw - xmax * k) / 2, oy = b.y0 + pad + (bh - ymax * k) / 2;
+  return [i => ox + S.x[i] * k, i => oy + (ymax - S.y[i]) * k, k];
+}
+const ds = () => mobile() ? 1.3 : 1.7;          // base dot size, CSS px
+
+/* ---------- layouts: each writes target position, colour, alpha and size for every dot ---------- */
+function put(i, x, y, c, a, s) { tx[i] = x; ty[i] = y; tc[i * 4] = c[0]; tc[i * 4 + 1] = c[1]; tc[i * 4 + 2] = c[2]; tc[i * 4 + 3] = a; ts[i] = s; }
+function hold(i) { tx[i] = cx[i]; ty[i] = cy[i]; tc[i * 4 + 3] = 0; ts[i] = cs[i]; }
+const score = (k, i) => S.d[k][i];
+
+const L = {
+  grey(b) { const [X, Y] = mapXY(b); for (let i = 0; i < N; i++) put(i, X(i), Y(i), GREY, .55, ds()); },
+  map(b) { const [X, Y] = mapXY(b);
+    for (let i = 0; i < N; i++) { const v = score(dim, i); put(i, X(i), Y(i), v < 0 ? DIMG : LUT[v], .95, ds()); } },
+  districts(b) {
+    const ord = cdOrder[dim], cw = (b.x1 - b.x0 - 34) / ord.length, col = new Map(ord.map((o, j) => [o.c, j]));
+    const y = d3.scaleLinear([0, 100], [b.y1 - 26, b.y0 + 10]);
+    for (let i = 0; i < N; i++) { const v = score(dim, i), j = col.get(S.cd[i]);
+      if (j === undefined || v < 0) { hold(i); continue; }
+      put(i, b.x0 + 34 + (j + .5 + (u1[i] - .5) * .72) * cw, y(v) + (u2[i] - .5) * 2.4, LUT[v], .8, ds() * .9); }
+    return { ord, cw, y };
+  },
+  tracts(b, which) { const [X, Y] = mapXY(b), m = (which === 'null' ? nmean : tmean)[dim].m;
+    for (let i = 0; i < N; i++) { const t = S.tract[i], v = t >= 0 ? m[t] : -1;
+      put(i, X(i), Y(i), v < 0 ? DIMG : LUT[Math.round(v)], v < 0 ? .3 : .95, ds()); } },
+  scatter(b) {
+    const used = S.tracts.map(t => t.used), m = tmean[dim];
+    const vals = m.m.filter((v, t) => used[t]);
+    const lo = Math.floor(d3.min(vals) / 10) * 10, hi = Math.ceil(d3.max(vals) / 10) * 10;
+    const x = d3.scaleLog([10000, 260000], [b.x0 + 44, b.x1 - 10]), y = d3.scaleLinear([lo, hi], [b.y1 - 30, b.y0 + 10]);
+    const R = mobile() ? .5 : .75;
+    for (let i = 0; i < N; i++) { const t = S.tract[i];
+      if (t < 0 || !used[t]) { hold(i); continue; }
+      const r = Math.sqrt(u1[i]) * Math.sqrt(m.n[t]) * R, a = u2[i] * Math.PI * 2;
+      put(i, x(S.tracts[t].inc) + Math.cos(a) * r, y(m.m[t]) + Math.sin(a) * r, LUT[Math.round(m.m[t])], .75, ds() * .9); }
+    return { x, y };
+  },
+  /* bars filled with dots: rows = [{key,label,v,col,head?}] */
+  bars(b, rows, dom) {
+    const labW = mobile() ? 104 : 168, valW = 52, n = rows.length;
+    const rh = Math.min(n <= 4 ? 72 : mobile() ? 30 : 44, (b.y1 - b.y0 - 24) / n), th = rh * .62;
+    const top = b.y0 + Math.max(12, ((b.y1 - b.y0) - rh * n) / 2);
+    const x = d3.scaleLinear(dom, [b.x0 + labW, b.x1 - valW]);
+    const geo = rows.map((r, j) => r.head ? { ...r, j } : { ...r, j, x0: x(Math.min(0, r.v)), x1: x(Math.max(0, r.v)), yc: top + (j + .5) * rh });
+    const area = d3.sum(geo, g => g.head ? 0 : (g.x1 - g.x0) * th), use = Math.min(N, Math.round(area * .3));
+    let k = 0;
+    geo.forEach(g => { if (g.head) return; g.n = Math.round(use * (g.x1 - g.x0) * th / area); g.from = k; k += g.n; });
+    let gi = 0; const real = geo.filter(g => !g.head);
+    for (let p = 0; p < N; p++) { const i = perm[p];
+      while (gi < real.length && p >= real[gi].from + real[gi].n) gi++;
+      if (gi >= real.length) { hold(i); continue; }
+      const g = real[gi]; put(i, g.x0 + u1[i] * (g.x1 - g.x0), g.yc + (u2[i] - .5) * th, g.col, .9, ds()); }
+    return { geo, x, rh, top, th, labW };
+  },
+  pedmap(b) { const [X, Y] = mapXY(b);
+    for (let i = 0; i < N; i++) put(i, X(i), Y(i), DIMG, .5, ds() * .8);
+    pedIdx.forEach(i => put(i, X(i), Y(i), PK, 1, 7)); },
+  ped(b, which) {
+    const j = which === 'sub' ? 1 : 0, xs = pedIdx.map(i => S.pedv[i][j]);
+    const x = d3.scaleLinear(d3.extent(xs), [b.x0 + 54, b.x1 - 16]).nice(), y = d3.scaleLog([200, 8000], [b.y1 - 32, b.y0 + 12]);
+    for (let i = 0; i < N; i++) hold(i);
+    pedIdx.forEach(i => put(i, x(S.pedv[i][j]), y(S.ped[i]), PK, 1, 8));
+    return { x, y, j };
+  },
+  park(b) { const [X, Y] = mapXY(b);
+    for (let i = 0; i < N; i++) { if (S.park[i]) put(i, X(i), Y(i), S.notree[i] ? PK : WHITE, 1, ds() * 1.6);
+      else put(i, X(i), Y(i), DIMG, .45, ds() * .8); } }
+};
+
+/* ---------- SVG overlay: one group per chart family, keyed marks morph inside it ---------- */
+const T = () => d3.transition().duration(900).ease(d3.easeCubicInOut);
+function family(name) {
+  const g = svg.selectAll('g.fam').data([name], d => d);
+  g.exit().transition(T()).style('opacity', 0).remove();
+  return g.enter().append('g').attr('class', 'fam').style('opacity', 0).call(e => e.transition(T()).style('opacity', 1)).merge(g);
+}
+function axisText(g, cls, data, attrs) {
+  return g.selectAll('text.' + cls).data(data, d => d.k).join(
+    e => e.append('text').attr('class', cls).style('opacity', 0).call(attrs),
+    u => u, x => x.transition(T()).style('opacity', 0).remove()).call(s => s.transition(T()).style('opacity', 1).call(attrs)).text(d => d.t);
+}
+const OV = {
+  none() { family('none'); },
+  districts(b, L) {
+    const g = family('districts'), y = L.y;
+    axisText(g, 'cap', [0, 50, 100].map(v => ({ k: v, t: v, v })), s => s.attr('x', b.x0).attr('y', d => y(d.v) + 4));
+    axisText(g, 'cdl', L.ord.map((o, j) => ({ k: o.c, t: (mobile() ? '' : 'MN ') + (o.c % 100), j })),
+      s => s.attr('x', d => b.x0 + 34 + (d.j + .5) * L.cw).attr('y', b.y1 - 4).attr('text-anchor', 'middle'));
+    g.selectAll('line.med').data(L.ord, d => d.c).join('line').attr('class', 'med').transition(T())
+      .attr('x1', (d, j) => b.x0 + 34 + (j + .16) * L.cw).attr('x2', (d, j) => b.x0 + 34 + (j + .84) * L.cw)
+      .attr('y1', d => y(d.med)).attr('y2', d => y(d.med));
+  },
+  scatter(b, L) {
+    const g = family('scatter');
+    const xt = [25000, 50000, 100000, 200000].map(v => ({ k: v, t: '$' + v / 1000 + 'k', v }));
+    axisText(g, 'cap', xt, s => s.attr('x', d => L.x(d.v)).attr('y', b.y1 - 8).attr('text-anchor', 'middle'));
+    const yt = L.y.ticks(4).map(v => ({ k: 'y' + v, t: v, v }));
+    axisText(g, 'yt', yt, s => s.attr('x', b.x0 + 30).attr('y', d => L.y(d.v) + 4).attr('text-anchor', 'end').attr('class', 'yt cap'));
+    axisText(g, 'ttl', [{ k: 'x', t: 'Tract median household income →' }, { k: 'yl', t: '↑ ' + DIMS[dim] + ' (tract mean)' }],
+      s => s.attr('x', d => d.k === 'x' ? b.x1 : b.x0 + 36).attr('y', d => d.k === 'x' ? b.y1 - 22 : b.y0 + 2)
+        .attr('text-anchor', d => d.k === 'x' ? 'end' : 'start').attr('class', 'ttl cap'));
+  },
+  bars(b, L, opt = {}) {
+    const g = family('bars');
+    const rows = L.geo, right = r => r.v >= 0 || r.x0 - L.x.range()[0] < 44;
+    g.selectAll('line.zero').data([0]).join('line').attr('class', 'zero').transition(T())
+      .attr('x1', L.x(0)).attr('x2', L.x(0)).attr('y1', L.top - 6).attr('y2', L.top + rows.length * L.rh);
+    axisText(g, 'lab', rows.map(r => ({ k: r.key, t: r.label, r })), s => s.attr('x', d => d.r.head ? b.x0 : b.x0 + L.labW - 12)
+      .attr('y', d => L.top + (d.r.j + .5) * L.rh + 4).attr('text-anchor', d => d.r.head ? 'start' : 'end')
+      .attr('class', d => 'lab' + (d.r.head ? ' cap' : '') + (d.r.hi ? ' hi' : '')));
+    axisText(g, 'val', rows.filter(r => !r.head).map(r => ({ k: r.key, t: r.vt, r })),
+      s => s.attr('x', d => right(d.r) ? Math.max(d.r.x1, L.x(0)) + 8 : d.r.x0 - 8).attr('y', d => d.r.yc + 4)
+        .attr('text-anchor', d => right(d.r) ? 'start' : 'end').attr('class', 'val'));
+    const tk = rows.flatMap(r => (r.ticks || []).map(t => ({ k: r.key + t.cls, cls: t.cls, x: L.x(t.v), y: r.yc })));
+    const pos = s => s.attr('x1', d => d.x).attr('x2', d => d.x).attr('y1', d => d.y - L.th * .8).attr('y2', d => d.y + L.th * .8);
+    g.selectAll('line.tk').data(tk, d => d.k).join(e => e.append('line').style('opacity', 0).call(pos), u => u, x => x.transition(T()).style('opacity', 0).remove())
+      .attr('class', d => 'tk ' + d.cls).transition(T()).style('opacity', 1).call(pos);
+    axisText(g, 'axl', opt.axis ? [{ k: 'a', t: opt.axis }] : [], s => s.attr('x', b.x1 - 52).attr('y', L.top - 12).attr('text-anchor', 'end').attr('class', 'axl cap'));
+  },
+  ped(b, L) {
+    const g = family('ped');
+    axisText(g, 'yt', [300, 1000, 3000].map(v => ({ k: v, t: v.toLocaleString(), v })),
+      s => s.attr('x', b.x0 + 44).attr('y', d => L.y(d.v) + 4).attr('text-anchor', 'end').attr('class', 'yt cap'));
+    axisText(g, 'xt', L.x.ticks(5).map(v => ({ k: L.j + ':' + v, t: v, v })),
+      s => s.attr('x', d => L.x(d.v)).attr('y', b.y1 - 12).attr('text-anchor', 'middle').attr('class', 'xt cap'));
+    axisText(g, 'ttl', [{ k: 'y', t: '↑ People per hour (DOT count)' }, { k: 'x' + L.j, t: (L.j ? 'Subway entrances nearby' : 'Urban Vibrancy index') + ' →' }],
+      s => s.attr('x', d => d.k === 'y' ? b.x0 + 50 : b.x1).attr('y', d => d.k === 'y' ? b.y0 + 2 : b.y1 - 26)
+        .attr('text-anchor', d => d.k === 'y' ? 'start' : 'end').attr('class', 'ttl cap'));
+  }
+};
+
+/* ---------- steps ---------- */
+const sig = r => r.q < 0.05;
+function incomeLine(r) {
+  return sig(r) ? `the ${r.dimension} score ${r.rho > 0 ? 'rises' : 'falls'} with income (Spearman ρ ${sgn(r.rho)}, q ${qf(r.q)})`
+    : `there is no reliable link with income (ρ ${sgn(r.rho)}, q ${qf(r.q)})`;
+}
+const h1r = () => H1.rows[dim], h2r = () => H2.dims[dim];
+const ramp = () => `0<span class="ramp"></span>100 · ${DIMS[dim]}`;
+const STEPS = [
+  { sec: 'Intro', title: 'Whose<br>city?', kicker: 'Walking data in Manhattan · Yizhang Mu (ym3178) · PLA6619 Fall 2026',
+    num: () => N.toLocaleString(),
+    txt: () => `<p>Manhattan street segments. Each one is scored 0–100 on twelve walking qualities built from ${H1.n_sources_loaded} public datasets.</p><p>Every dot on this page is one street. The same dots carry the whole story.</p>`,
+    lay: b => L.grey(b) },
+  { sec: 'Intro', title: 'The<br>streets', kicker: 'Main hypothesis', chips: true,
+    txt: () => `<p><b>Public data can describe walking quality street by street, but part of what it shows is how the data was recorded.</b></p><p>Pick a quality: each draws a different Manhattan. Three tests follow: space (H1), income (H2) and the record itself (H3).</p>`,
+    legend: ramp, lay: b => L.map(b) },
+  { sec: 'H1 · Space', title: 'Space', kicker: 'H1 · A district pattern or a block pattern?', chips: true, dim: 10,
+    num: () => pct(h1r().eta2_cd),
+    txt: () => `<p>Sort every street into its community district, the ${H1.n_cd} units the city plans with. Districts explain only ${pct(h1r().eta2_cd)} of the variation in ${DIMS[dim]} scores (η²). White lines are district medians.</p>`,
+    legend: ramp, lay: b => L.districts(b), ov: (b, l) => OV.districts(b, l) },
+  { sec: 'H1 · Space', title: 'Space', kicker: 'H1 · Same streets, smaller units', chips: true,
+    num: () => pct(h1r().eta2_tract),
+    txt: () => `<p>Back on the map, colour each street by its census tract's average instead. The ${H1.n_tract} tracts explain ${pct(h1r().eta2_tract)} of the variation. Walking quality changes block to block, not district to district.</p>`,
+    legend: ramp, lay: b => L.tracts(b, 'tract') },
+  { sec: 'H1 · Space', title: 'Space', kicker: 'H1 · Is it only because tracts are small?', chips: true,
+    num: () => pct(h1r().eta2_tract_null),
+    txt: () => `<p>Shuffle the streets into random groups of the same sizes and η² falls to ${pct(h1r().eta2_tract_null)}. The colour goes flat. The tract pattern is real, not an artefact of small groups.</p>`,
+    legend: ramp, lay: b => L.tracts(b, 'null') },
+  { sec: 'H1 · Space', title: 'Space', kicker: 'H1 · All twelve qualities', num: () => '12 / 12',
+    txt: () => { const r = H1.rows; return `<p>Every quality behaves the same way. Tracts explain ${pct(d3.min(r, d => d.eta2_tract))}–${pct(d3.max(r, d => d.eta2_tract))} of the variation, districts ${pct(d3.min(r, d => d.eta2_cd))}–${pct(d3.max(r, d => d.eta2_cd))}, random groups ${pct(d3.max(r, d => d.eta2_tract_null))} at most.</p><p><b>H1 supported:</b> walking quality is a local pattern, and district averages hide most of it.</p>`; },
+    legend: () => '<span><i></i>Tracts</span><span><i class="tk"></i>Districts</span><span><i class="tn"></i>Random groups</span>',
+    lay: b => L.bars(b, [...H1.rows].sort((p, q) => q.eta2_tract - p.eta2_tract).map(r => {
+      const k = DIMS.indexOf(r.dimension);
+      return { key: r.dimension, label: r.dimension, v: r.eta2_tract, vt: pct(r.eta2_tract), hi: k === dim, col: k === dim ? PK : rgb('#b8326a'),
+        ticks: [{ v: r.eta2_cd, cls: 'tick-cd' }, { v: r.eta2_tract_null, cls: 'tick-null' }] }; }), [0, 1]),
+    ov: (b, l) => OV.bars(b, l, { axis: 'Variance explained (η²)' }) },
+  { sec: 'H2 · Income', title: 'Income', kicker: 'H2 · Do richer tracts score higher?', chips: true, dim: 0,
+    num: () => 'ρ ' + sgn(h2r().rho),
+    txt: () => `<p>Each street moves to its tract: across, median household income (ACS 2020–24); up, the tract's average ${DIMS[dim]} score. Across ${H2.tracts} tracts, ${incomeLine(h2r())}.</p>`,
+    legend: ramp, lay: b => L.scatter(b), ov: (b, l) => OV.scatter(b, l) },
+  { sec: 'H2 · Income', title: 'Income', kicker: 'H2 · Not every quality follows money', chips: true, dim: 1,
+    num: () => 'ρ ' + sgn(h2r().rho),
+    txt: () => `<p>Same tracts, now ${DIMS[dim]}: ${incomeLine(h2r())}. The cloud of streets flattens. Try the other qualities.</p>`,
+    legend: ramp, lay: b => L.scatter(b), ov: (b, l) => OV.scatter(b, l) },
+  { sec: 'H2 · Income', title: 'Income', kicker: 'H2 · All twelve qualities',
+    num: () => `${H2.dims.filter(sig).length} of 12`,
+    txt: () => { const up = H2.dims.filter(r => sig(r) && r.rho > 0).length, dn = H2.dims.filter(r => sig(r) && r.rho < 0).length;
+      return `<p>${up} of twelve qualities rise with income after Benjamini–Hochberg correction; ${dn ? dn + ' fall' : 'none fall'}. The rest show no reliable link.</p><p><b>H2 partly supported.</b></p>`; },
+    legend: () => '<span><i></i>Significant (q &lt; 0.05)</span><span><i class="g"></i>Not significant</span>',
+    lay: b => L.bars(b, [...H2.dims].sort((p, q) => q.rho - p.rho).map(r => ({ key: r.dimension, label: r.dimension, v: r.rho, vt: sgn(r.rho),
+      hi: DIMS.indexOf(r.dimension) === dim, col: sig(r) ? PK : rgb('#5c5c5c') })), [-0.2, 0.5]),
+    ov: (b, l) => OV.bars(b, l, { axis: 'Spearman ρ with tract income' }) },
+  { sec: 'H2 · Income', title: 'Income', kicker: 'H2 · What is mapped vs what is built', num: () => { const I = Object.fromEntries(H2.indicators.map(r => [r.indicator, r.rho_income])); return `${sgn(d3.max(H2.mapped, k => I[k]))} vs ${sgn(d3.max(H2.built, k => Math.abs(I[k])))}`; },
+    txt: () => { const I = Object.fromEntries(H2.indicators.map(r => [r.indicator, r.rho_income])), m = H2.mapped.map(k => I[k]), bl = H2.built.map(k => I[k]);
+      return `<p>What drives the gap? Features that get mapped and listed (landmark lots, food places, the vibrancy index, cultural venues) track income, ρ ${sgn(d3.min(m))} to ${sgn(d3.max(m))}. The built street features I tested barely differ, |ρ| ≤ ${d3.max(bl, Math.abs).toFixed(2)}.</p><p>Richer tracts may score higher partly because more of them is on record.</p>`; },
+    legend: () => '<span><i></i>Mapped &amp; listed</span><span><i class="w"></i>Built street</span>',
+    lay: b => { const I = Object.fromEntries(H2.indicators.map(r => [r.indicator, r.rho_income]));
+      const NM = { lpc_k: 'Landmark lots', food_k: 'Food places', vibr_idx: 'Vibrancy index', cult_k: 'Cultural venues',
+        width_ft: 'Street width', sidewalk_pct: 'Sidewalk share', seat_access_m: 'Distance to seating', inter_n: 'Junctions', tree_km: 'Street trees' };
+      const row = (k, col) => ({ key: k, label: NM[k], v: I[k], vt: sgn(I[k]), col });
+      return L.bars(b, [{ key: 'hm', label: 'Mapped & listed', head: true }, ...H2.mapped.map(k => row(k, PK)),
+        { key: 'hb', label: 'Built street', head: true }, ...H2.built.map(k => row(k, WHITE))], [-0.1, 0.5]); },
+    ov: (b, l) => OV.bars(b, l, { axis: 'Spearman ρ with tract income' }) },
+  { sec: 'H3 · Record', title: 'The<br>record', kicker: 'H3 · Records, or who makes them?', num: () => 'ρ ' + sgn(H3.controls.noise_k.raw),
+    txt: () => { const c = H3.controls; return `<p>Three indicators come from reports. Noise complaints per km fall in richer tracts (ρ ${sgn(c.noise_k.raw)}). Crime reports fall a little (${sgn(c.crime_k.raw)}); crashes barely move (${sgn(c.crash_k.raw)}).</p>`; },
+    legend: () => '<span><i></i>Raw rank correlation with income</span>',
+    lay: b => L.bars(b, ctlRows('raw'), [-0.75, 0.2]), ov: (b, l) => OV.bars(b, l, { axis: 'Income effect' }) },
+  { sec: 'H3 · Record', title: 'The<br>record', kicker: 'H3 · Comparable streets', num: () => 'β ' + sgn(H3.controls.noise_k.controlled),
+    txt: () => { const c = H3.controls; return `<p>Now hold activity, food places, street width, highway distance, subway access and density equal. All three gaps widen: β ${sgn(c.noise_k.controlled)}, ${sgn(c.crime_k.controlled)}, ${sgn(c.crash_k.controlled)}.</p><p>Comparable streets produce fewer reports where incomes are higher. That is lower reporting, calmer streets, or both; this test cannot separate them.</p>`; },
+    legend: () => '<span><i></i>Income coefficient with controls (rank OLS)</span>',
+    lay: b => L.bars(b, ctlRows('controlled'), [-0.75, 0.2]), ov: (b, l) => OV.bars(b, l, { axis: 'Income effect' }) },
+  { sec: 'H3 · Record', title: 'The<br>record', kicker: 'H3 · Ground truth', num: () => String(H3.ped_truth.n),
+    txt: () => `<p>Locations where NYC DOT counts pedestrians by hand, the only foot-traffic ground truth in the data. Does the Urban Vibrancy score, built from mapped places, know where people walk?</p>`,
+    legend: () => '<span><i></i>DOT count location</span>', lay: b => L.pedmap(b) },
+  { sec: 'H3 · Record', title: 'The<br>record', kicker: 'H3 · Vibrancy vs people counted', num: () => 'ρ ' + sgn(H3.ped_truth.vibr_idx),
+    txt: () => `<p>No. Counted people per hour do not rise with the vibrancy index. It shows where places are listed, not where people walk. Hover a dot for the street.</p>`,
+    lay: b => L.ped(b, 'vibr'), ov: (b, l) => OV.ped(b, l) },
+  { sec: 'H3 · Record', title: 'The<br>record', kicker: 'H3 · Subway entrances vs people counted', num: () => 'ρ ' + sgn(H3.ped_truth.sub_n),
+    txt: () => `<p>Against nearby subway entrances, the same counts line up (p = ${H3.ped_truth.sub_n_p.toFixed(3)}). Infrastructure predicts footfall better than listings do.</p>`,
+    lay: b => L.ped(b, 'sub'), ov: (b, l) => OV.ped(b, l) },
+  { sec: 'H3 · Record', title: 'The<br>record', kicker: 'H3 · Gaps in the record', num: () => pct(H3.park.zero / H3.park.n),
+    txt: () => `<p>Inside parks, ${H3.park.zero} of ${H3.park.n} street segments have no trees on record: the street-tree census stops at the park edge. Their Nature score (median ${H3.park.median_nature.toFixed(1)}) leans on other layers. A gap in the record, not on the ground.</p><p><b>H3 supported, with a caveat.</b></p>`,
+    legend: () => '<span><i></i>Park street, no trees recorded</span><span><i class="w"></i>Park street with trees</span>', lay: b => L.park(b) },
+  { sec: 'Conclusion', title: 'Whose<br>city?', kicker: 'Conclusion', chips: true,
+    txt: () => `<p>Public data does describe Manhattan's walking environment block by block (H1). It describes richer tracts better, through what gets mapped more than what is built (H2), and some records measure who reports as much as what happens (H3).</p>
+<p>Limits: tract averages are not anyone's experience; reporting and reality are hard to separate; there is no sound or canopy data.</p>
+<p><a href="analysis/ym3178_methodology.ipynb">Methodology notebook</a> · <a href="ym3178_methodology_report.pdf">Methodology report (PDF)</a></p>
+<p class="src">Data: NYC DCP LION; NYC Parks trees and properties; LPC landmark lots; NYC 311 noise; NYPD complaints and collisions; NYC DOT sidewalks, seating, curb ramps and pedestrian counts; waterfront access; MTA subway entrances; OpenStreetMap; ACS 2020–24 B19013 and B01003 via Census Reporter. Street scores from the STROLLANE pipeline.</p>`,
+    legend: ramp, lay: b => L.map(b) }
+];
+function ctlRows(kind) {
+  const NM = { noise_k: 'Noise complaints', crime_k: 'Crime reports', crash_k: 'Crashes' };
+  return Object.entries(H3.controls).map(([k, c]) => ({ key: k, label: NM[k], v: c[kind], vt: sgn(c[kind]), col: PK }));
+}
+
+/* ---------- navigation ---------- */
+function buildChrome() {
+  const ch = $('chips');
+  ch.innerHTML = DIMS.map((d, k) => `<button data-k="${k}">${d}</button>`).join('');
+  ch.onclick = e => { const k = e.target.dataset && e.target.dataset.k; if (k === undefined) return; dim = +k; render(true); };
+  let prev = null;
+  $('ticks').innerHTML = STEPS.map((s, i) => { const g = prev !== null && prev !== s.sec ? ' class="gap"' : ''; prev = s.sec;
+    return `<b${g} data-i="${i}" title="${s.sec}"></b>`; }).join('');
+  $('ticks').onclick = e => { const i = e.target.dataset.i; if (i !== undefined) go(+i); };
+  $('prev').onclick = () => go(step - 1); $('next').onclick = () => go(step + 1);
+  addEventListener('keydown', e => {
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(step + 1); }
+    if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); go(step - 1); }
   });
-  paint();
+  let acc = 0, lock = 0;
+  addEventListener('wheel', e => { if (e.target.closest('#cap,.chips')) return; e.preventDefault(); const now = Date.now();
+    if (now < lock) return; acc += e.deltaY; if (Math.abs(acc) > 40) { go(step + Math.sign(acc)); acc = 0; lock = now + 900; } }, { passive: false });
+  let t0 = null;
+  $('stage').addEventListener('touchstart', e => { t0 = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
+  $('stage').addEventListener('touchend', e => { if (!t0) return; const dx = e.changedTouches[0].clientX - t0[0], dy = e.changedTouches[0].clientY - t0[1]; t0 = null;
+    const d = Math.abs(dx) > Math.abs(dy) ? -dx : -dy; if (Math.abs(d) > 40 && !e.target.closest('.chips')) go(step + Math.sign(d)); });
+}
+function go(i) {
+  i = Math.max(0, Math.min(STEPS.length - 1, i));
+  if (i === step) return;
+  step = i; history.replaceState(null, '', '#' + (i + 1)); $('hint').classList.add('gone');
+  if (STEPS[i].dim !== undefined) dim = STEPS[i].dim;
+  render(false);
+}
+function render(soft) {
+  const s = STEPS[step];
+  $('title').innerHTML = s.title; $('kicker').textContent = s.kicker;
+  $('num').textContent = s.num ? s.num() : ''; $('txt').innerHTML = s.txt(); $('legend').innerHTML = s.legend ? s.legend() : '';
+  const ch = $('chips'); ch.hidden = !s.chips;
+  ch.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.k === dim));
+  const on = ch.querySelector('.on'); if (on && s.chips) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  $('count').textContent = String(step + 1).padStart(2, '0') + ' / ' + STEPS.length; $('sec').textContent = s.sec;
+  $('ticks').querySelectorAll('b').forEach((b, j) => { b.classList.toggle('on', j === step); b.classList.toggle('done', j < step); });
+  $('prev').disabled = step === 0; $('next').disabled = step === STEPS.length - 1;
+  const b = box(), l = s.lay(b) || {};
+  (s.ov || OV.none)(b, l);
+  start(soft);
+  tipOff();
 }
 
-/* H1 · dumbbell: districts vs tracts, random baseline */
-function etaChart(h1, nullMean) {
-  const rows = [...h1.rows].sort((a, b) => b.eta2_tract - a.eta2_tract);
-  const W = cw('etaChart'), rowH = 30, L = narrow() ? 118 : 170, H = rows.length * rowH + 30; const svg = svgBox(document.getElementById('etaChart'), W, H);
-  const x = scale(0, 1, L, W - 44);
-  [0, .25, .5, .75, 1].forEach(t => { el('line', { x1: x(t), x2: x(t), y1: 0, y2: H - 22, stroke: C.grid }, svg); txt(svg, x(t), H - 6, pct(t), { 'text-anchor': 'middle' }); });
-  el('line', { x1: x(nullMean), x2: x(nullMean), y1: 0, y2: H - 22, stroke: C.warm, 'stroke-dasharray': '4 4' }, svg);
-  rows.forEach((r, i) => { const y = i * rowH + 4;
-    txt(svg, L - 10, y + 14, r.dimension, { 'text-anchor': 'end', class: 'lbl' });
-    el('line', { x1: x(r.eta2_cd), x2: x(r.eta2_tract), y1: y + 10, y2: y + 10, stroke: C.dim, 'stroke-width': 2 }, svg);
-    el('circle', { cx: x(r.eta2_cd), cy: y + 10, r: 5, fill: C.ink3 }, svg);
-    el('circle', { cx: x(r.eta2_tract), cy: y + 10, r: 5.5, fill: C.accent }, svg);
-    txt(svg, x(r.eta2_tract) + 10, y + 14, pct(r.eta2_tract), { class: 'hi' });
-    const hit = el('rect', { x: 0, y, width: W, height: rowH, fill: 'transparent' }, svg);
-    hover(hit, `<b>${r.dimension}</b><br>between ${h1.n_cd} districts: ${pct(r.eta2_cd)}<br>between ${h1.n_tract} tracts: ${pct(r.eta2_tract)}<br>random groups: ${pct(r.eta2_tract_null)}`); });
+/* ---------- animation ---------- */
+function start(soft) {
+  sx.set(cx); sy.set(cy); sc.set(cc); ss.set(cs);
+  // stagger: a sweep from left to right of the target, plus a little noise
+  const ext = d3.extent(tx);
+  for (let i = 0; i < N; i++) dl[i] = soft ? u3[i] * 120 : ((tx[i] - ext[0]) / (ext[1] - ext[0] || 1)) * 420 + u3[i] * 260;
+  anim = { t0: performance.now(), dur: soft ? 700 : 1100 };
+  requestAnimationFrame(frame);
+}
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function frame(now) {
+  if (!anim) return;
+  const el = now - anim.t0; let live = false;
+  for (let i = 0; i < N; i++) {
+    let t = (el - dl[i]) / anim.dur; if (t < 1) live = true; t = t <= 0 ? 0 : t >= 1 ? 1 : ease(t);
+    cx[i] = sx[i] + (tx[i] - sx[i]) * t; cy[i] = sy[i] + (ty[i] - sy[i]) * t; cs[i] = ss[i] + (ts[i] - ss[i]) * t;
+    for (let c = 0; c < 4; c++) { const j = i * 4 + c; cc[j] = sc[j] + (tc[j] - sc[j]) * t; }
+  }
+  draw();
+  if (live) requestAnimationFrame(frame); else anim = null;
+}
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, Hh);
+  for (let i = 0; i < N; i++) { const a = cc[i * 4 + 3]; if (a < .01) continue;
+    ctx.fillStyle = `rgba(${cc[i * 4] | 0},${cc[i * 4 + 1] | 0},${cc[i * 4 + 2] | 0},${a.toFixed(2)})`;
+    const s = cs[i];
+    if (s > 4) { ctx.beginPath(); ctx.arc(cx[i], cy[i], s / 2, 0, 6.2832); ctx.fill(); } else ctx.fillRect(cx[i] - s / 2, cy[i] - s / 2, s, s); }
 }
 
-/* H2 · diverging bars of rho */
-function rhoChart(h2) {
-  const rows = [...h2.dims].sort((a, b) => b.rho - a.rho);
-  const W = cw('rhoChart'), rowH = 28, L = narrow() ? 118 : 150, H = rows.length * rowH + 30; const svg = svgBox(document.getElementById('rhoChart'), W, H);
-  const x = scale(-0.2, 0.5, L, W - 46);
-  [-0.2, 0, 0.2, 0.4].forEach(t => { el('line', { x1: x(t), x2: x(t), y1: 0, y2: H - 22, stroke: t === 0 ? C.ink3 : C.grid }, svg); txt(svg, x(t), H - 6, t.toFixed(1), { 'text-anchor': 'middle' }); });
-  rows.forEach((r, i) => { const y = i * rowH + 4, sig = r.q < 0.05;
-    txt(svg, L - 10, y + 14, r.dimension, { 'text-anchor': 'end', class: 'lbl' });
-    el('rect', { x: Math.min(x(0), x(r.rho)), y: y + 3, width: Math.abs(x(r.rho) - x(0)), height: rowH - 10, fill: sig ? C.accent : C.dim }, svg);
-    txt(svg, r.rho >= 0 ? x(r.rho) + 6 : x(0) + 6, y + 14, fmt(r.rho), sig ? { class: 'hi' } : {});
-    const hit = el('rect', { x: 0, y, width: W, height: rowH, fill: 'transparent' }, svg);
-    hover(hit, `<b>${r.dimension}</b><br>ρ ${fmt(r.rho)} · ${sig ? 'significant' : 'not significant'} (q = ${r.q < 0.001 ? '< 0.001' : r.q.toFixed(3)})<br>richest 20 % of tracts minus poorest 20 %: ${fmt(r.gap, 1)} points`); });
+/* ---------- hover ---------- */
+const tip = $('tip');
+function tipOff() { tip.hidden = true; }
+function tipFor(i) {
+  const s = STEPS[step], lay = s.lay.toString(), nm = S.name[S.nm[i]] || 'Unnamed segment';
+  if (lay.includes('L.ped(')) return `<small>DOT count location</small>${nm}<br>${S.ped[i].toLocaleString()} people per hour`;
+  if (lay.includes('L.scatter')) { const t = S.tract[i], tr = S.tracts[t];
+    return `<small>Census tract ${tr.g.slice(-6)}</small>Income $${tr.inc.toLocaleString()}<br>${DIMS[dim]} ${tmean[dim].m[t].toFixed(1)} (${tmean[dim].n[t]} streets)`; }
+  if (lay.includes('L.bars')) return null;
+  if (lay.includes('L.park')) return `<small>${S.park[i] ? 'Park street' : 'Street'}</small>${nm}`;
+  if (lay.includes('L.pedmap')) return S.ped[i] != null ? `<small>DOT count location</small>${nm}<br>${S.ped[i].toLocaleString()} people per hour` : null;
+  if (lay.includes("'null'")) return null;
+  if (lay.includes("'tract'")) { const t = S.tract[i]; return t < 0 ? null : `<small>${nm}</small>Tract mean ${DIMS[dim]}: ${tmean[dim].m[t].toFixed(1)}`; }
+  const v = S.d[dim][i]; return `<small>${nm}${S.cd[i] > 0 ? ' · MN ' + (S.cd[i] % 100) : ''}</small>${DIMS[dim]}: ${v < 0 ? 'n/a' : v}`;
+}
+function hover(e) {
+  if (anim) return;
+  const mx = e.clientX, my = e.clientY; let best = -1, bd = 100;
+  for (let i = 0; i < N; i++) { if (cc[i * 4 + 3] < .3) continue; const dx = cx[i] - mx, dy = cy[i] - my, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } }
+  const h = best >= 0 ? tipFor(best) : null;
+  if (!h) return tipOff();
+  tip.innerHTML = h; tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(mx + 14, W - r.width - 8) + 'px'; tip.style.top = Math.max(8, my - r.height - 10) + 'px';
 }
 
-/* H2 · tract scatter, one quality at a time */
-function incChart(h2) {
-  const sel = document.getElementById('incSel');
-  if (!sel.options.length) { h2.dims.forEach((d, i) => sel.add(new Option(d.dimension, i))); sel.value = 0; sel.onchange = () => incChart(h2); }
-  const k = +sel.value, d = h2.dims[k];
-  const W = cw('incChart'), H = 300, L = 36, B = 36; const svg = svgBox(document.getElementById('incChart'), W, H);
-  const xMax = 250000, x = scale(0, xMax, L, W - 10), y = scale(0, 100, H - B, 10);
-  [0, 100000, 200000].forEach(t => { el('line', { x1: x(t), x2: x(t), y1: 10, y2: H - B, stroke: C.grid }, svg); txt(svg, x(t), H - B + 16, t ? `$${t / 1000}k` : '$0', { 'text-anchor': 'middle' }); });
-  [0, 50, 100].forEach(t => { el('line', { x1: L, x2: W - 10, y1: y(t), y2: y(t), stroke: C.grid }, svg); txt(svg, L - 6, y(t) + 4, t, { 'text-anchor': 'end' }); });
-  txt(svg, W - 10, H - 2, 'tract median household income →', { 'text-anchor': 'end' });
-  h2.points.forEach(p => { const c = el('circle', { cx: x(Math.min(xMax, p.income)), cy: y(p.s[k]), r: 3.4, fill: d.q < 0.05 ? C.accent : C.ink, 'fill-opacity': .65 }, svg);
-    hover(c, `Income $${p.income.toLocaleString('en-US')}${p.income > xMax ? ' (plotted at the edge)' : ''}<br>${d.dimension}: ${p.s[k]}`); });
-  document.getElementById('incNote').textContent = `${d.dimension}: ρ ${fmt(d.rho)}${d.q < 0.05 ? '' : ', not significant'}. Richest 20 % of tracts average ${d.high20.toFixed(1)}, poorest 20 % ${d.low20.toFixed(1)} (${fmt(d.gap, 1)} points).`;
+/* ---------- boot ---------- */
+function size() {
+  DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; Hh = $('stage').clientHeight;
+  cv.width = W * DPR; cv.height = Hh * DPR;
 }
-
-/* H2 · indicator-level bars */
-function indBars(h2) {
-  const by = Object.fromEntries(h2.indicators.map(r => [r.indicator, r]));
-  const bar = (k, hi) => { const r = by[k], w = Math.abs(r.rho_income) / 0.5 * 100;
-    return `<div class="ib"><span>${IND[k]}</span><span class="track"><i style="width:${w}%;background:${hi ? C.accent : C.dim}"></i></span><span class="${hi ? 'hi' : ''}">${fmt(r.rho_income)}</span></div>`; };
-  document.getElementById('mappedBars').innerHTML = h2.mapped.map(k => bar(k, true)).join('');
-  document.getElementById('builtBars').innerHTML = h2.built.map(k => bar(k, false)).join('') + '<p class="note">Spearman ρ with tract income. Bar length = size of ρ.</p>';
+function init() {
+  derive();
+  const F = n => new Float32Array(n);
+  cx = F(N); cy = F(N); sx = F(N); sy = F(N); tx = F(N); ty = F(N); cs = F(N); ss = F(N); ts = F(N); dl = F(N);
+  cc = F(N * 4); sc = F(N * 4); tc = F(N * 4);
+  size(); buildChrome();
+  // dots start scattered and fall into the map
+  for (let i = 0; i < N; i++) { cx[i] = u1[i] * W; cy[i] = u2[i] * Hh; cs[i] = 1.4; cc[i * 4] = cc[i * 4 + 1] = cc[i * 4 + 2] = 140; cc[i * 4 + 3] = 0; }
+  const h = parseInt(location.hash.slice(1)); step = h >= 1 && h <= STEPS.length ? h - 1 : 0;
+  if (STEPS[step].dim !== undefined) dim = STEPS[step].dim;
+  render(false);
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { size(); render(true); }, 150); });
+  $('stage').addEventListener('mousemove', hover); $('stage').addEventListener('mouseleave', tipOff);
 }
-
-/* H3a · raw vs controlled */
-function ctlChart(h3) {
-  const rows = [['Noise complaints', 'noise_k'], ['Crime reports', 'crime_k'], ['Crashes', 'crash_k']];
-  const W = cw('ctlChart', 260), grp = 64, L = 104, H = rows.length * grp + 30; const svg = svgBox(document.getElementById('ctlChart'), W, H);
-  const x = scale(-0.6, 0.1, L, W - 44);
-  [-0.6, -0.4, -0.2, 0].forEach(t => { el('line', { x1: x(t), x2: x(t), y1: 0, y2: H - 22, stroke: t === 0 ? C.ink3 : C.grid }, svg); txt(svg, x(t), H - 6, t.toFixed(1), { 'text-anchor': 'middle' }); });
-  rows.forEach(([lab, k], i) => { const r = h3.controls[k], y = i * grp + 6;
-    txt(svg, L - 10, y + 24, lab.split(' ')[0], { 'text-anchor': 'end', class: 'lbl' });
-    [['raw', r.raw, C.ink3, 'raw ρ'], ['controlled', r.controlled, C.accent, 'β, held fixed']].forEach(([n, v, c, t], j) => {
-      const yy = y + j * 22;
-      el('rect', { x: Math.min(x(0), x(v)), y: yy, width: Math.abs(x(v) - x(0)), height: 16, fill: c }, svg);
-      txt(svg, v < 0 ? x(0) + 6 : x(v) + 6, yy + 12, fmt(v), j ? { class: 'hi' } : {});
-      const hit = el('rect', { x: 0, y: yy, width: W, height: 20, fill: 'transparent' }, svg);
-      hover(hit, `<b>${lab}</b><br>${t}: ${fmt(v)}${j ? `<br>p = ${r.p.toExponential(1)} · R² ${r.r2}` : ''}`); }); });
-}
-
-/* H3b · DOT counts vs vibrancy or subway entrances */
-function pedChart(h3) {
-  const tg = document.getElementById('pedToggle'), opts = [['vibr', 'Vibrancy index', 'vibr_idx'], ['sub', 'Subway entrances', 'sub_n']];
-  if (!tg.childElementCount) { tg.dataset.k = 'vibr';
-    opts.forEach(([k, lab]) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = lab; b.dataset.k = k;
-      b.onclick = () => { tg.dataset.k = k; pedChart(h3); }; tg.appendChild(b); }); }
-  const k = tg.dataset.k, o = opts.find(v => v[0] === k); tg.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
-  const pts = h3.ped_points, W = cw('pedChart', 260), H = 290, L = 40, B = 34; const svg = svgBox(document.getElementById('pedChart'), W, H);
-  const vals = pts.map(p => p[k]), lo = Math.min(...vals), hi = Math.max(...vals);
-  const x = scale(lo, hi === lo ? lo + 1 : hi, L + 6, W - 12), ly = scale(Math.log10(100), Math.log10(10000), H - B, 44);
-  [100, 1000, 10000].forEach(t => { el('line', { x1: L, x2: W - 10, y1: ly(Math.log10(t)), y2: ly(Math.log10(t)), stroke: C.grid }, svg); txt(svg, L - 6, ly(Math.log10(t)) + 4, t.toLocaleString('en-US'), { 'text-anchor': 'end' }); });
-  txt(svg, W - 10, H - 6, `${o[1].toLowerCase()} →`, { 'text-anchor': 'end' });
-  txt(svg, L, H - 6, 'people/hour (log) ↑', {});
-  pts.forEach(p => { const c = el('circle', { cx: x(p[k]), cy: ly(Math.log10(Math.max(100, p.flow))), r: 4.5, fill: k === 'sub' ? C.accent : C.ink, 'fill-opacity': .85, stroke: C.bg, 'stroke-width': 1 }, svg);
-    hover(c, `<b>${p.name}</b><br>${p.flow.toLocaleString('en-US')} people/hour<br>${o[1]}: ${p[k]}`); });
-  txt(svg, 0, 22, `ρ ${fmt(h3.ped_truth[o[2]])}`, { class: k === 'sub' ? 'hi big' : 'lbl big' });
-}
-
-/* H3c · trees on park streets */
-function treeChart(h3) {
-  const p = h3.park, W = cw('treeChart', 260), H = 150; const svg = svgBox(document.getElementById('treeChart'), W, H);
-  const x = scale(0, p.n, 0, W), z = p.zero, rest = p.n - z;
-  const a = el('rect', { x: 0, y: 30, width: x(z) - 2, height: 46, fill: C.accent }, svg); el('rect', { x: x(z), y: 30, width: x(rest), height: 46, fill: C.dim }, svg);
-  txt(svg, 0, 18, `${p.n} street segments inside parks`, {});
-  txt(svg, 0, 104, `${z}`, { class: 'hi big' }); txt(svg, 0, 124, 'zero trees recorded', {});
-  txt(svg, W, 104, `${rest}`, { class: 'lbl big', 'text-anchor': 'end' }); txt(svg, W, 124, 'with trees', { 'text-anchor': 'end' });
-  txt(svg, x(z) / 2, 60, pct(z / p.n), { 'text-anchor': 'middle', class: 'inbar' });
-  hover(a, `${z} of ${p.n} park segments record no trees<br>median Nature score: ${p.median_nature}`);
-}
+})();
