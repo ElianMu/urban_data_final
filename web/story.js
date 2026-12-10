@@ -242,14 +242,14 @@ const ALL = [
   { sec: 'H2 · Income', title: 'Income', kicker: 'H2 · All twelve qualities',
     num: () => `${H2.dims.filter(sig).length} of 12`,
     txt: () => { const up = H2.dims.filter(r => sig(r) && r.rho > 0).length, dn = H2.dims.filter(r => sig(r) && r.rho < 0).length;
-      return `<p>${up} of twelve qualities rise with income after Benjamini–Hochberg correction; ${dn ? dn + ' fall' : 'none fall'}. The rest show no reliable link.</p><p><b>H2 partly supported.</b></p>`; },
+      return `<p>${up} of twelve qualities rise with income after Benjamini–Hochberg correction; ${dn ? dn + ' fall' : 'none fall'}. The rest show no reliable link.</p>`; },
     legend: () => '<span><i></i>Significant (q &lt; 0.05)</span><span><i class="g"></i>Not significant</span>',
     lay: b => L.bars(b, [...H2.dims].sort((p, q) => q.rho - p.rho).map(r => ({ key: r.dimension, label: r.dimension, v: r.rho, vt: sgn(r.rho),
       hi: DIMS.indexOf(r.dimension) === dim, col: sig(r) ? PK : rgb('#5c5c5c') })), [-0.2, 0.5]),
     ov: (b, l) => OV.bars(b, l, { axis: 'Spearman ρ with tract income' }) },
   { sec: 'H2 · Income', title: 'Income', kicker: 'H2 · What is mapped vs what is built', num: () => { const I = Object.fromEntries(H2.indicators.map(r => [r.indicator, r.rho_income])); return `${sgn(d3.max(H2.mapped, k => I[k]))} vs ${sgn(d3.max(H2.built, k => Math.abs(I[k])))}`; },
     txt: () => { const I = Object.fromEntries(H2.indicators.map(r => [r.indicator, r.rho_income])), m = H2.mapped.map(k => I[k]), bl = H2.built.map(k => I[k]);
-      return `<p>What drives the gap? Features that get mapped and listed (landmark lots, food places, the vibrancy index, cultural venues) track income, ρ ${sgn(d3.min(m))} to ${sgn(d3.max(m))}. The built street features I tested barely differ, |ρ| ≤ ${d3.max(bl, Math.abs).toFixed(2)}.</p><p>Richer tracts may score higher partly because more of them is on record.</p>`; },
+      return `<p>What drives the gap? Features that get mapped and listed (landmark lots, food places, the vibrancy index, cultural venues) track income, ρ ${sgn(d3.min(m))} to ${sgn(d3.max(m))}. The built street features I tested barely differ, |ρ| ≤ ${d3.max(bl, Math.abs).toFixed(2)}.</p><p>The scores are partly built from those same listings, so richer tracts may score higher partly because more of them is on record. <b>H2 partly supported.</b></p>`; },
     legend: () => '<span><i></i>Mapped &amp; listed</span><span><i class="w"></i>Built street</span>',
     lay: b => { const I = Object.fromEntries(H2.indicators.map(r => [r.indicator, r.rho_income]));
       const NM = { lpc_k: 'Landmark lots', food_k: 'Food places', vibr_idx: 'Vibrancy index', cult_k: 'Cultural venues',
@@ -270,7 +270,7 @@ const ALL = [
     txt: () => `<p>Locations where NYC DOT counts pedestrians by hand, the only foot-traffic ground truth in the data. Does the Urban Vibrancy score, built from mapped places, know where people walk?</p>`,
     legend: () => '<span><i></i>DOT count location</span>', lay: b => L.pedmap(b) },
   { sec: 'H3 · Record', title: 'The<br>record', kicker: 'H3 · Vibrancy vs people counted', num: () => 'ρ ' + sgn(H3.ped_truth.vibr_idx),
-    txt: () => `<p>No. Counted people per hour do not rise with the vibrancy index. It shows where places are listed, not where people walk. Hover a dot for the street.</p>`,
+    txt: () => `<p>At these ${H3.ped_truth.n} sites, counted people per hour do not rise with the vibrancy index. It shows where places are listed, not where people walk. Hover a dot for the street.</p>`,
     lay: b => L.ped(b, 'vibr'), ov: (b, l) => OV.ped(b, l) },
   { sec: 'H3 · Record', title: 'The<br>record', kicker: 'H3 · Subway entrances vs people counted', num: () => 'ρ ' + sgn(H3.ped_truth.sub_n),
     txt: () => `<p>Against nearby subway entrances, the same counts line up (p = ${H3.ped_truth.sub_n_p.toFixed(3)}). Infrastructure predicts footfall better than listings do.</p>`,
@@ -279,8 +279,8 @@ const ALL = [
     txt: () => `<p>Inside parks, ${H3.park.zero} of ${H3.park.n} street segments have no trees on record: the street-tree census stops at the park edge. Their Nature score (median ${H3.park.median_nature.toFixed(1)}) leans on other layers. A gap in the record, not on the ground.</p><p><b>H3 supported, with a caveat.</b></p>`,
     legend: () => '<span><i></i>Park street, no trees recorded</span><span><i class="w"></i>Park street with trees</span>', lay: b => L.park(b) },
   { sec: 'Conclusion', title: 'Whose<br>city?', kicker: 'Conclusion', chips: true,
-    txt: () => `<p>Public data does describe Manhattan's walking environment block by block (H1). It describes richer tracts better, through what gets mapped more than what is built (H2), and some records measure who reports as much as what happens (H3).</p>
-<p>Limits: tract averages are not anyone's experience; reporting and reality are hard to separate; there is no sound or canopy data.</p>
+    txt: () => `<p>Public data does describe Manhattan's walking environment block by block (H1). But it describes the city that gets recorded: richer tracts score higher through what is mapped more than what is built (H2), and some records measure who reports as much as what happens (H3).</p>
+<p>Limits: the scores are partly built from the listings they are tested against; only ${H3.ped_truth.n} sites have counted footfall; tract averages are not anyone's experience; there is no sound or canopy data.</p>
 <p><a href="analysis/ym3178_methodology.ipynb">Methodology notebook</a> · <a href="ym3178_methodology_report.pdf">Methodology report (PDF)</a></p>
 <p class="src">Data: NYC DCP LION; NYC Parks trees and properties; LPC landmark lots; NYC 311 noise; NYPD complaints and collisions; NYC DOT sidewalks, seating, curb ramps and pedestrian counts; waterfront access; MTA subway entrances; OpenStreetMap; ACS 2020–24 B19013 and B01003 via Census Reporter. Street scores from the STROLLANE pipeline.</p>`,
     legend: ramp, lay: b => L.map(b) }
@@ -292,29 +292,29 @@ const hp = () => { const r = H1.rows; return { tmin: pct(d3.min(r, d => d.eta2_t
 const IND = () => Object.fromEntries(H2.indicators.map(r => [r.indicator, r.rho_income]));
 const SLIDES = [
   { i: 0, txt: () => `<p>Manhattan streets, each scored 0–100 on twelve walking qualities from ${H1.n_sources_loaded} public datasets. Whose city does this data describe?</p>`,
-    notes: () => `My question: what can public data tell us about Manhattan's walking environment, and whose city does it describe? I scored all ${N.toLocaleString()} street segments on twelve qualities from ${H1.n_sources_loaded} open datasets. Every dot is one street, and they stay on screen the whole time.` },
-  { i: 1, dim: 2, txt: () => `<p><b>Hypothesis:</b> public data can describe walking quality street by street, but part of what it shows is how the data was recorded.</p><p>Tested three ways: space (H1), income (H2), the record (H3).</p>`,
-    notes: () => `Here the streets are coloured by Culture. My hypothesis has two halves: the data is detailed enough to describe walking street by street, but part of the picture comes from what gets recorded. I test it three ways.` },
+    notes: () => `My question: what can public data tell us about Manhattan's walking environment, and whose city does it describe? Each dot is one of the ${N.toLocaleString()} streets I scored.` },
+  { i: 1, dim: 2, txt: () => `<p><b>Main hypothesis:</b> public data can describe walking quality street by street, but part of what it shows is how the data was recorded.</p><p>H1 tests the first half; H2 and H3 the second.</p>`,
+    notes: () => `Each street gets twelve walking scores built from ${H1.n_sources_loaded} open datasets. My main hypothesis: this data can describe walking street by street, but part of what it shows is how the data was recorded. Three sub-hypotheses test that.` },
   { i: 2, txt: () => `<p>Community districts explain only ${pct(h1r().eta2_cd)} of the variation in ${DIMS[dim]}.</p>`,
-    notes: () => `H1, space. Sort every street into its community district, the unit the city plans with: districts explain only ${pct(h1r().eta2_cd)} of the variation in ${DIMS[dim]}. White lines are the medians; the spread inside each district is huge.` },
-  { i: 3, txt: () => `<p>Census tracts explain ${pct(h1r().eta2_tract)}. Random groups of the same size: ${pct(h1r().eta2_tract_null)}.</p>`,
-    notes: () => `Same streets, grouped by census tract: ${pct(h1r().eta2_tract)}. Shuffle them into random groups of the same size and it falls to ${pct(h1r().eta2_tract_null)}, so this is not just because tracts are small.` },
+    notes: () => `H1 tests the first half. Grouped into the twelve community districts the city plans with, streets barely separate: districts explain only ${pct(h1r().eta2_cd)} of the variation in ${DIMS[dim]}.` },
+  { i: 3, txt: () => `<p>Census tracts explain ${pct(h1r().eta2_tract)}. Random groups of the same sizes: ${pct(h1r().eta2_tract_null)}.</p>`,
+    notes: () => `Grouped by census tract, they explain ${pct(h1r().eta2_tract)}. Random groups of the same sizes explain ${pct(h1r().eta2_tract_null)}, so this is a real block-level pattern.` },
   { i: 5, txt: () => `<p>Tracts beat districts on all twelve qualities. <b>H1 supported.</b></p>`,
-    notes: () => { const h = hp(); return `Across all twelve qualities, tracts explain ${h.tmin} to ${h.tmax}, districts ${h.cmax} at most. Walking quality is a block-level pattern; district averages hide most of it.`; } },
-  { i: 6, txt: () => `<p>Richer tracts score higher on ${DIMS[dim]}.</p>`,
-    notes: () => `H2, income. Each street moves to its tract: across is median household income, up is the tract's ${DIMS[dim]} score. Rho is ${sgn(h2r().rho)}. Overall, ${H2.dims.filter(sig).length} of twelve qualities rise with income after correction, and none fall.` },
-  { i: 9, txt: () => `<p>What gets mapped tracks income. What is built barely does.</p>`,
-    notes: () => { const I = IND(); return `But look at what drives it. Landmarks, food places, venues, things that get mapped and listed, correlate with income up to ${sgn(d3.max(H2.mapped, k => I[k]))}. Street width, sidewalks, seating, junctions and street trees barely differ. Richer tracts may look better partly because more of them is on record.`; } },
+    notes: () => `This holds for all twelve qualities. H1 is supported: the data is detailed enough, and district averages hide most of the difference.` },
+  { i: 6, txt: () => `<p>Richer tracts score higher on ${DIMS[dim]}; ${H2.dims.filter(sig).length} of twelve qualities rise with income.</p>`,
+    notes: () => `H2 and H3 test the second half. H2 is income. Each street moves to its tract by median household income. ${DIMS[dim]} rises with income, rho ${h2r().rho.toFixed(2)}; ${['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][H2.dims.filter(sig).length]} of twelve qualities do.` },
+  { i: 9, txt: () => `<p>What gets mapped tracks income. What is built barely does. The scores are partly built from those listings. <b>H2 partly supported.</b></p>`,
+    notes: () => `But what drives it is what gets mapped: landmarks, food places, venues. What is built, like sidewalks, seating and street trees, barely differs. Since the scores are partly built from those listings, richer tracts look better partly because more of them is recorded. H2 is partly supported.` },
   { i: 10, txt: () => `<p>Noise complaints fall in richer tracts.</p>`,
-    notes: () => `H3, the record. Do some records measure who reports rather than what happens? Noise complaints per kilometre fall with income, rho ${sgn(H3.controls.noise_k.raw)}.` },
-  { i: 11, txt: () => `<p>Hold activity, street form and density equal: the gap widens.</p>`,
-    notes: () => { const c = H3.controls; return `Holding activity, food places, street width, highways, subway access and density equal, the income effect gets stronger: ${sgn(c.noise_k.controlled)}. Crime reports and crashes do the same. That is lower reporting, calmer streets, or both; this test cannot separate them.`; } },
-  { i: 13, txt: () => `<p>The vibrancy score does not know where people walk.</p>`,
-    notes: () => `Ground truth: at the ${H3.ped_truth.n} places where DOT counts pedestrians by hand, the vibrancy index, built from mapped places, has no relationship with the counts, rho ${sgn(H3.ped_truth.vibr_idx)}.` },
-  { i: 14, txt: () => `<p>Subway entrances do.</p>`,
-    notes: () => `Subway entrances do predict them, rho ${sgn(H3.ped_truth.sub_n)}. Infrastructure tells us more about footfall than listings.` },
-  { i: 16, dim: 2, txt: () => `<p>Public data describes walking block by block, but it describes richer tracts better, and some records measure who reports as much as what happens.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · Notebook, report and full story: elianmu.github.io/urban_data_final</p>`,
-    notes: () => `So: public data can describe Manhattan's walking environment at the block level. But it describes richer tracts better, through what gets mapped more than what is built, and some records reflect reporting. Limits: tract averages are not personal experience, and there is no sound or canopy data. Thank you.` }
+    notes: () => `H3 looks at the records themselves. Noise complaints fall as income rises.` },
+  { i: 11, txt: () => `<p>Hold activity, street form and density equal: the gap widens. Less reporting or calmer streets? This data cannot tell.</p>`,
+    notes: () => `Holding activity, street form and density equal, the gap widens. Comparable streets produce fewer complaints in richer tracts. That is less reporting, calmer streets, or both; this data cannot tell which.` },
+  { i: 13, txt: () => `<p>At ${H3.ped_truth.n} hand-count sites, the vibrancy score does not track footfall.</p>`,
+    notes: () => `The only ground truth is ${H3.ped_truth.n} hand counts of pedestrians. At these sites, the vibrancy score, built from mapped places, shows no relationship with footfall.` },
+  { i: 14, txt: () => `<p>Subway entrances do. <b>H3 supported, with a caveat.</b></p>`,
+    notes: () => `Subway entrances do predict it. Infrastructure tells us more than listings. H3 is supported, with that caveat.` },
+  { i: 16, dim: 2, txt: () => `<p>Public data describes walking block by block, but it describes the city that gets recorded, and richer tracts get recorded more.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · Full story, notebook and report: elianmu.github.io/urban_data_final</p>`,
+    notes: () => `The main hypothesis holds. Public data can describe Manhattan's walking environment block by block, but it describes the city that gets recorded, and richer tracts get recorded more. Thank you.` }
 ];
 let STEPS = DECK ? SLIDES.map(d => ({ ...ALL[d.i], txt: d.txt, notes: d.notes, chips: false, legend: ALL[d.i].legend,
   dim: d.dim !== undefined ? d.dim : ALL[d.i].dim })) : ALL;
