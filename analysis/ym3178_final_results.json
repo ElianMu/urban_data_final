@@ -68,88 +68,16 @@
  ],
  "qualities": [
   {
-   "quality": "Architecture",
-   "rho": 0.242,
-   "p": 0.15557326411384828,
-   "n": 36,
-   "p_bh": 0.2667
-  },
-  {
-   "quality": "Nature",
-   "rho": -0.357,
-   "p": 0.03261474233497129,
-   "n": 36,
-   "p_bh": 0.1305
-  },
-  {
-   "quality": "Culture",
-   "rho": 0.154,
-   "p": 0.3707695762067813,
-   "n": 36,
-   "p_bh": 0.4944
-  },
-  {
-   "quality": "Quiet & Relax",
-   "rho": -0.3,
-   "p": 0.07506366261655628,
-   "n": 36,
-   "p_bh": 0.1802
-  },
-  {
-   "quality": "Spatial Comfort",
-   "rho": 0.094,
-   "p": 0.58669891127673,
-   "n": 36,
-   "p_bh": 0.704
+   "quality": "Transit Connectivity",
+   "rho": 0.489,
+   "p": 0.0025,
+   "n": 36
   },
   {
    "quality": "Urban Vibrancy",
    "rho": -0.028,
-   "p": 0.8691478408230817,
-   "n": 36,
-   "p_bh": 0.8691
-  },
-  {
-   "quality": "Food & Retail",
-   "rho": 0.049,
-   "p": 0.7775015479796551,
-   "n": 36,
-   "p_bh": 0.8482
-  },
-  {
-   "quality": "Scenic & Visual",
-   "rho": -0.203,
-   "p": 0.23566778344287292,
-   "n": 36,
-   "p_bh": 0.3535
-  },
-  {
-   "quality": "Walkability",
-   "rho": -0.255,
-   "p": 0.13323876957474348,
-   "n": 36,
-   "p_bh": 0.2665
-  },
-  {
-   "quality": "Access & Safety",
-   "rho": -0.684,
-   "p": 4.291828915688369e-06,
-   "n": 36,
-   "p_bh": 0.0001
-  },
-  {
-   "quality": "Environment",
-   "rho": 0.308,
-   "p": 0.06726513368367515,
-   "n": 36,
-   "p_bh": 0.1802
-  },
-  {
-   "quality": "Transit Connectivity",
-   "rho": 0.489,
-   "p": 0.0024698942579770957,
-   "n": 36,
-   "p_bh": 0.0148
+   "p": 0.8691,
+   "n": 36
   }
  ],
  "sites": 36,

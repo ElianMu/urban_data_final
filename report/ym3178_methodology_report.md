@@ -42,7 +42,7 @@ Each predictor was ranked against people per hour with **Spearman's ρ**. Ranks 
 | H1 · Built | Subway entrances within 400 m | +0.447 | 0.0055 | +0.09 to +0.73 | supported |
 | H2 · Listed | Vibrancy index, OSM places within 150 m | −0.022 | 0.896 | −0.40 to +0.35 | supported |
 
-*Table 1. The two tests (notebook §4, Figures 2, 3 and 5).*
+*Table 1. The two tests (notebook §4, Figures 2–4).*
 
 **Robustness** (Table 2). H1 holds at 200 m and weakens at 800 m, as expected when entrances a ten-minute walk away count as "nearby". H2 is not hidden by mixing count with variety: neither half relates to footfall.
 
@@ -55,7 +55,7 @@ Each predictor was ranked against people per hour with **Spearman's ρ**. Ranks 
 
 *Table 2. Robustness checks (notebook §4b).*
 
-**Whole qualities.** The same test on all twelve STROLLANE quality scores, Benjamini–Hochberg corrected, confirms the pattern: Transit Connectivity ρ = +0.489 (corrected p = 0.015), Urban Vibrancy ρ = −0.028 (0.87). One untested quality stands out: Access & Safety, ρ = −0.684 (0.0001). Crash and crime reports pile up where people are, so busy streets score as "unsafe". Like H2, this shows records following people rather than describing the street (Figure 4). It is reported as context, not a finding.
+**Whole scores.** The app ranks streets by full quality scores, not single indicators, so both tests were re-run on them: Transit Connectivity (subway entrance count plus walking distance to the nearest entrance) ρ = +0.489 (p = 0.0025), Urban Vibrancy (the vibrancy index alone) ρ = −0.028 (p = 0.87). The result holds for the scores STROLLANE actually uses.
 
 ## 5. Results and use
 
@@ -92,6 +92,6 @@ The main hypothesis holds: city data reflects real walking **partly**. Built inf
 
 *Table 3. Every source in the pipeline manifest, with the two re-extracted here listed first.*
 
-**Tools.** Python 3 with pandas, GeoPandas and Shapely (spatial joins, 30 m and 400 m queries in EPSG:32618), SciPy (Spearman ρ, Benjamini–Hochberg), Matplotlib (Figures 1–5), OSMnx (walking graph; Boeing 2017), and D3 with canvas for the web presentation.
+**Tools.** Python 3 with pandas, GeoPandas and Shapely (spatial joins, 30 m and 400 m queries in EPSG:32618), SciPy (Spearman ρ), Matplotlib (Figures 1–4), OSMnx (walking graph; Boeing 2017), and D3 with canvas for the web presentation.
 
-**References.** Benjamini, Y. & Hochberg, Y. (1995). Controlling the false discovery rate. *Journal of the Royal Statistical Society B*, 57(1), 289–300. · Boeing, G. (2017). OSMnx: New methods for acquiring, constructing, analyzing, and visualizing complex street networks. *Computers, Environment and Urban Systems*, 65, 126–139. · Spearman, C. (1904). The proof and measurement of association between two things. *American Journal of Psychology*, 15(1), 72–101. · NYC DOT (n.d.). *Bi-Annual Pedestrian Counts: readme*. nyc.gov/html/dot/downloads/pdf/bi-annual-ped-count-readme.pdf.
+**References.** Boeing, G. (2017). OSMnx: New methods for acquiring, constructing, analyzing, and visualizing complex street networks. *Computers, Environment and Urban Systems*, 65, 126–139. · Spearman, C. (1904). The proof and measurement of association between two things. *American Journal of Psychology*, 15(1), 72–101. · NYC DOT (n.d.). *Bi-Annual Pedestrian Counts: readme*. nyc.gov/html/dot/downloads/pdf/bi-annual-ped-count-readme.pdf.

@@ -11,8 +11,8 @@ CSS = (REPO / 'report/ym3178_report.css').read_text()
 FIGS = '''<figure><img src="../figures/ym3178_fig1_count_sites.png" style="max-width:55%"><figcaption>Figure 1. The 36 NYC DOT pedestrian count sites (colour = people per hour) and the 840 entry-allowed subway entrances (notebook §5).</figcaption></figure>
 <figure><img src="../figures/ym3178_fig2_h1_subway.png" style="max-width:72%"><figcaption>Figure 2. H1: subway entrances within 400 m vs people per hour at the 36 sites.</figcaption></figure>
 <figure><img src="../figures/ym3178_fig3_h2_vibrancy.png" style="max-width:72%"><figcaption>Figure 3. H2: vibrancy index (OpenStreetMap places within 150 m) vs people per hour.</figcaption></figure>
-<figure><img src="../figures/ym3178_fig5_h1_h2_summary.png" style="max-width:72%"><figcaption>Figure 5. H1 and H2 side by side: Spearman ρ with 95 % bootstrap intervals (same values as Table 1).</figcaption></figure>
-<figure><img src="../figures/ym3178_fig4_all_qualities.png" style="max-width:72%"><figcaption>Figure 4. Spearman ρ of all twelve STROLLANE qualities with people counted; pink = the two tested.</figcaption></figure>'''
+<figure><img src="../figures/ym3178_fig4_h1_h2_summary.png" style="max-width:72%"><figcaption>Figure 4. H1 and H2 side by side: Spearman ρ with 95 % bootstrap intervals (same values as Table 1).</figcaption></figure>
+'''
 body = markdown.markdown(md, extensions=['tables', 'sane_lists'])
 body = body.replace('<h2>6. Limitations', FIGS + '\n<h2>6. Limitations', 1)
 

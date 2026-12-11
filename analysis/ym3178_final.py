@@ -215,30 +215,22 @@ robust = pd.DataFrame(rob).T[['rho', 'p_perm', 'ci95']]
 robust
 
 # %% [markdown]
-# **4c. The whole quality, not just one indicator.** STROLLANE turns indicators into 12 quality
-# scores (0–100 percentiles). The same test on every quality, with a Benjamini–Hochberg correction
-# because twelve tests are run at once. Only Transit Connectivity (H1) and Urban Vibrancy (H2) are
-# hypotheses; the other ten are shown as supporting context, not as findings.
+# **4c. The whole score, not just one indicator.** STROLLANE turns indicators into quality scores
+# (0–100 percentiles). Transit Connectivity also includes walking distance to the nearest entrance,
+# and Urban Vibrancy is the vibrancy index alone. Re-running both tests on the full scores checks that
+# the result holds for the score the app actually uses.
 
 # %%
 qual = []
-for i, name in enumerate(DIMS):
-    x = v[f'd{i}']
-    ok = x.notna() & (x >= 0)                                      # -1 marks "no data" in the export
-    r = stats.spearmanr(x[ok], v.per_hour[ok])
-    qual.append({'quality': name, 'rho': round(float(r.statistic), 3), 'p': float(r.pvalue), 'n': int(ok.sum())})
+for name in ('Transit Connectivity', 'Urban Vibrancy'):          # the two qualities this project tests
+    x = v[f'd{DIMS.index(name)}']
+    r = stats.spearmanr(x, v.per_hour)
+    qual.append({'quality': name, 'rho': round(float(r.statistic), 3), 'p': round(float(r.pvalue), 4), 'n': int(x.notna().sum())})
 qual = pd.DataFrame(qual)
-qual['p_bh'] = stats.false_discovery_control(qual.p).round(4)
-qual.sort_values('rho')
+qual
 
 # %% [markdown]
-# Access & Safety has a strong *negative* ρ: crashes and crime reports are counted where people are,
-# so busy streets score as "less safe". That is the same lesson as H2 from the other side (records
-# follow people), and it is a reason to test safety with ratings, not counts. It was not a hypothesis
-# here and is reported only as context.
-#
 # ## 5. Figures
-# Figures 1–3 and 5 tell the story; Figure 4 is context only (two of its twelve bars are hypotheses).
 
 # %%
 def style(ax):
@@ -268,15 +260,7 @@ for k, (col, lab, res, title) in enumerate([
             transform=ax.transAxes, ha='right', va='bottom', fontsize=9)
     fig.savefig(FIG / f'ym3178_fig{k}_{"h1_subway" if k == 2 else "h2_vibrancy"}.png', dpi=200, bbox_inches='tight')
 
-# Figure 4 · every quality vs counts (context)
-q = qual.sort_values('rho')
-fig, ax = plt.subplots(figsize=(6, 4.6))
-ax.barh(q.quality, q.rho, color=[PINK if n in ('Transit Connectivity', 'Urban Vibrancy') else GREY for n in q.quality])
-ax.axvline(0, color=INK, linewidth=0.6); ax.set_xlabel('Spearman ρ with people counted (n = 36)'); style(ax)
-ax.set_title('Fig. 4 · All 12 STROLLANE qualities vs DOT counts (pink = tested)', fontsize=11, loc='left')
-fig.savefig(FIG / 'ym3178_fig4_all_qualities.png', dpi=200, bbox_inches='tight')
-
-# Figure 5 · the two hypotheses side by side: the same rho as Figures 2–3, with bootstrap 95 % intervals
+# Figure 4 · the two hypotheses side by side: the same rho as Figures 2–3, with bootstrap 95 % intervals
 fig, ax = plt.subplots(figsize=(6.4, 2.6))
 rows = [('H1 · Subway entrances within 400 m\n(built, feeds Transit Connectivity)', H1),
         ('H2 · Mapped places within 150 m\n(listed, feeds Urban Vibrancy)', H2)]
@@ -287,10 +271,10 @@ for y, (lab, res) in zip((1, 0), rows):
 ax.set_yticks([1, 0], [r[0] for r in rows], fontsize=9)
 ax.axvline(0, color=INK, linewidth=0.8); ax.set_xlim(-0.6, 0.95); style(ax)
 ax.set_xlabel('Spearman ρ with people counted (n = 36 DOT sites)\nbar = estimate · line = 95% bootstrap interval', fontsize=8)
-ax.set_title('Fig. 5 · Built data tracks footfall; listed data does not', fontsize=11, loc='left')
+ax.set_title('Fig. 4 · Built data tracks footfall; listed data does not', fontsize=11, loc='left')
 fig.text(0.01, -0.25, 'Source: NYC DOT Bi-Annual Pedestrian Counts (Oct 2024 – May 2026); MTA Subway Entrances 2024;\n'
          'OpenStreetMap via STROLLANE. Calculated in ym3178_final.ipynb.', fontsize=7, color='#666666')
-fig.savefig(FIG / 'ym3178_fig5_h1_h2_summary.png', dpi=200, bbox_inches='tight')
+fig.savefig(FIG / 'ym3178_fig4_h1_h2_summary.png', dpi=200, bbox_inches='tight')
 print(sorted(p.name for p in FIG.glob('ym3178_fig*.png')))
 
 # %% [markdown]
