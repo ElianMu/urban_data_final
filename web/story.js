@@ -12,7 +12,7 @@ const LUT = d3.range(101).map(v => { const c = d3.rgb(RAMP(v / 100)); return [c.
 const rgb = h => { const c = d3.rgb(h); return [c.r, c.g, c.b]; };
 const GREY = rgb('#8a8a8a'), DIMG = rgb('#3a3a3a'), WHITE = [255, 255, 255], PK = rgb(PINK);
 
-let S, H1, H2, H3, P, N, DIMS;
+let S, H1, H2, H3, P, H4, N, DIMS;
 let dim = 2;                          // selected quality (index into DIMS); Culture to start
 let step = 0, W = 0, Hh = 0, DPR = 1;
 const cv = $('dots'), ctx = cv.getContext('2d'), svg = d3.select('#ov');
@@ -24,11 +24,11 @@ let anim = null;
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-Promise.all(['story', 'h1', 'h2', 'h3', 'poc'].map(n => fetch(`web/data/${n}.json`).then(r => r.json())))
-  .then(([s, a, b, c, d]) => { S = s; H1 = a; H2 = b; H3 = c; P = d; init(); });
+Promise.all(['story', 'h1', 'h2', 'h3', 'poc', 'h4'].map(n => fetch(`web/data/${n}.json?v=16`).then(r => r.json())))
+  .then(([s, a, b, c, d, e]) => { S = s; H1 = a; H2 = b; H3 = c; P = d; H4 = e; init(); });
 
 /* ---------- derived data ---------- */
-let tmean, nmean, cdOrder, xmax, ymax, pedIdx;
+let tmean, nmean, cdOrder, xmax, ymax, pedIdx, staOf;
 function derive() {
   DIMS = H1.dims; N = S.x.length;
   xmax = d3.max(S.x); ymax = d3.max(S.y);
@@ -49,6 +49,7 @@ function derive() {
     return { c, med: d3.median(v) };
   }).sort((a, b) => a.med - b.med));
   pedIdx = Object.keys(S.pedv).map(Number);
+  staOf = new Map(H4.sta.map((s, k) => [s[0], k]));   // street index → station (one street per station: its dot)
   const r = mulberry(7);
   u1 = new Float32Array(N); u2 = new Float32Array(N); u3 = new Float32Array(N);
   for (let i = 0; i < N; i++) { u1[i] = r(); u2[i] = r(); u3[i] = r(); }
@@ -121,6 +122,22 @@ const L = {
   pedmap(b) { const [X, Y] = mapXY(b);
     for (let i = 0; i < N; i++) put(i, X(i), Y(i), DIMG, .5, ds() * .8);
     pedIdx.forEach(i => put(i, X(i), Y(i), PK, 1, 7)); },
+  truth(b) { const [X, Y] = mapXY(b), r = d3.scaleSqrt([0, d3.max(H4.sta, s => s[2])], [3, 22]);
+    for (let i = 0; i < N; i++) put(i, X(i), Y(i), DIMG, .5, ds() * .8);
+    H4.sta.forEach(s => put(s[0], X(s[0]), Y(s[0]), PK, .6, r(s[2])));
+    pedIdx.forEach(i => put(i, X(i), Y(i), WHITE, 1, 7)); },
+  sta(b) {
+    const x = d3.scaleLinear([70, 100], [b.x0 + 64, b.x1 - 16]), y = d3.scaleLog([8000, 1200000], [b.y1 - 32, b.y0 + 12]);
+    for (let i = 0; i < N; i++) hold(i);
+    H4.sta.forEach(s => put(s[0], x(s[1]), y(s[2]), PK, .95, 8));
+    return { x, y };
+  },
+  vscore(b) {
+    const x = d3.scaleLinear([d3.min(pedIdx, i => S.d[VIBRANCY][i]), 100], [b.x0 + 54, b.x1 - 16]).nice(), y = d3.scaleLog([200, 8000], [b.y1 - 32, b.y0 + 12]);
+    for (let i = 0; i < N; i++) hold(i);
+    pedIdx.forEach(i => put(i, x(S.d[VIBRANCY][i]), y(S.ped[i]), PK, 1, 8));
+    return { x, y, j: 'score', xl: 'Urban Vibrancy score →' };
+  },
   ped(b, which) {
     const j = which === 'sub' ? 1 : 0, xs = pedIdx.map(i => S.pedv[i][j]);
     const x = d3.scaleLinear(d3.extent(xs), [b.x0 + 54, b.x1 - 16]).nice(), y = d3.scaleLog([200, 8000], [b.y1 - 32, b.y0 + 12]);
@@ -183,13 +200,23 @@ const OV = {
       .attr('class', d => 'tk ' + d.cls).transition(T()).style('opacity', 1).call(pos);
     axisText(g, 'axl', opt.axis ? [{ k: 'a', t: opt.axis }] : [], s => s.attr('x', b.x1 - 52).attr('y', L.top - 12).attr('text-anchor', 'end').attr('class', 'axl cap'));
   },
+  sta(b, L) {
+    const g = family('sta');
+    axisText(g, 'yt', [10000, 100000, 1000000].map(v => ({ k: v, t: v >= 1e6 ? '1M' : v / 1000 + 'k', v })),
+      s => s.attr('x', b.x0 + 54).attr('y', d => L.y(d.v) + 4).attr('text-anchor', 'end').attr('class', 'yt cap'));
+    axisText(g, 'xt', [70, 80, 90, 100].map(v => ({ k: v, t: v, v })),
+      s => s.attr('x', d => L.x(d.v)).attr('y', b.y1 - 12).attr('text-anchor', 'middle').attr('class', 'xt cap'));
+    axisText(g, 'ttl', [{ k: 'y', t: '↑ Subway entries in one week (MTA, log)' }, { k: 'x', t: 'Transit Connectivity of streets within 400 m →' }],
+      s => s.attr('x', d => d.k === 'y' ? b.x0 + 60 : b.x1).attr('y', d => d.k === 'y' ? b.y0 + 2 : b.y1 - 26)
+        .attr('text-anchor', d => d.k === 'y' ? 'start' : 'end').attr('class', 'ttl cap'));
+  },
   ped(b, L) {
     const g = family('ped');
     axisText(g, 'yt', [300, 1000, 3000].map(v => ({ k: v, t: v.toLocaleString(), v })),
       s => s.attr('x', b.x0 + 44).attr('y', d => L.y(d.v) + 4).attr('text-anchor', 'end').attr('class', 'yt cap'));
     axisText(g, 'xt', L.x.ticks(5).map(v => ({ k: L.j + ':' + v, t: v, v })),
       s => s.attr('x', d => L.x(d.v)).attr('y', b.y1 - 12).attr('text-anchor', 'middle').attr('class', 'xt cap'));
-    axisText(g, 'ttl', [{ k: 'y', t: '↑ People per hour (DOT count)' }, { k: 'x' + L.j, t: (L.j ? 'Subway entrances nearby' : 'Urban Vibrancy index') + ' →' }],
+    axisText(g, 'ttl', [{ k: 'y', t: '↑ People per hour (DOT count)' }, { k: 'x' + L.j, t: L.xl || (L.j ? 'Subway entrances nearby' : 'Urban Vibrancy index') + ' →' }],
       s => s.attr('x', d => d.k === 'y' ? b.x0 + 50 : b.x1).attr('y', d => d.k === 'y' ? b.y0 + 2 : b.y1 - 26)
         .attr('text-anchor', d => d.k === 'y' ? 'start' : 'end').attr('class', 'ttl cap'));
   }
@@ -286,30 +313,36 @@ const ALL = [
     legend: ramp, lay: b => L.map(b) }
 ];
 
-/* ---------- presentation mode (ym3178_presentation.html): can city data reflect real walking? 6 slides, ~3 minutes ---------- */
+/* ---------- presentation mode (ym3178_presentation.html): can city data measure the walking experience? 6 slides, ~3 minutes ---------- */
 const DECK = document.body.dataset.mode === 'deck';
 const K = v => v.toLocaleString('en-US');
 const TRANSIT = 11, VIBRANCY = 5;   // indices into DIMS (h1.json): Transit Connectivity, Urban Vibrancy
+const pp = r => r.p_perm === 0 ? 'p < 0.0001' : 'p = ' + r.p_perm.toFixed(2);
+const ci = r => `95% CI ${sgn(r.ci95[0])} to ${sgn(r.ci95[1])}`;
 const SLIDES = [
   { i: 1, dim: TRANSIT, sec: 'Context', title: 'Strollane', kicker: 'Proof of concept · Manhattan · Yizhang Mu (ym3178) · PLA6619',
     num: () => K(P.segments),
-    txt: () => `<p>STROLLANE recommends walking routes by scoring every Manhattan street from NYC open data. Map: <b>Transit Connectivity</b>, the score H1 tests, on ${K(P.segments)} street segments.</p><p>Before an app trusts those scores, they need checking against what people actually do.</p>`,
-    notes: () => `STROLLANE is my capstone: an app that recommends walking routes. It scores every street in Manhattan, all ${K(P.segments)} segments, using New York City open data. This map is one of those scores, Transit Connectivity: the darker pink, the easier it is to reach the subway. But before an app relies on scores like this, I need to know whether city data matches what really happens on the street. This class is the proof of concept for that.` },
+    txt: () => `<p>STROLLANE uses NYC open data to score the walking experience of every Manhattan street on twelve qualities, and recommends routes from those scores.</p><p>Map: <b>Transit Connectivity</b>, one of the twelve, on ${K(P.segments)} street segments. Before an app trusts these scores, they need checking against what people actually do.</p>`,
+    notes: () => `STROLLANE is my capstone: an app that recommends walking routes. It uses New York City open data to score the walking experience of every street in Manhattan, all ${K(P.segments)} segments, on twelve qualities. This map is one of them, Transit Connectivity, built from where the subway entrances are: the brighter the street, the better connected. Before an app relies on scores like this, I need to know whether they match what people really do. This class project is that proof of concept.` },
   { i: 1, dim: VIBRANCY, sec: 'Question', title: 'Question', kicker: 'Research question and hypotheses', num: null,
-    txt: () => `<p><b>Question:</b> can NYC city data reflect how people really walk on a street?</p><p><b>Hypothesis:</b> partly. Data on what is <b>built</b> can; data on what is <b>listed</b> cannot.</p><p><b>H1</b> Subway entrances (built) track how many people walk there.<br><b>H2</b> Mapped shops and venues (listed) do not.</p><p>Map: <b>Urban Vibrancy</b>, the score H2 tests, built from mapped places.</p>`,
-    notes: () => `My question: can New York City data reflect how people really walk on a street? My hypothesis is: partly. Data about what is physically built can; data about what is only listed cannot. So I test two things. H1: subway entrances, which are built, track how many people walk on a street. H2: mapped shops and venues, which are listed, do not. This map is the second score, Urban Vibrancy, built from those mapped places.` },
-  { i: 12, sec: 'Data', title: 'Data', kicker: 'Extraction and cleaning', num: () => `${P.ped_sites} sites`,
-    txt: () => `<p><b>Truth:</b> NYC DOT pedestrian hand counts at ${P.ped_sites} Manhattan sites, snapped to the street within ${P.ped_snap_m} m. People per hour = count ÷ hours, median of the 4 latest rounds (Oct 2024 – May 2026). Never used in any score.</p><p><b>H1 data:</b> ${K(P.sub_entrances)} MTA subway entrances that allow entry, counted within ${P.sub_radius_m} m.<br><b>H2 data:</b> OpenStreetMap places within ${P.vibr_radius_m} m, number × variety.</p>`,
-    notes: () => `The real-world side is the Department of Transportation's pedestrian hand counts at ${P.ped_sites} Manhattan sites. I snapped each site to its street, turned counts into people per hour, and took the median of the four latest rounds. These counts are never used in any score, so the test is fair. For H1, I counted the ${K(P.sub_entrances)} subway entrances that allow entry within ${P.sub_radius_m} metres. For H2, mapped places within ${P.vibr_radius_m} metres.` },
-  { i: 14, sec: 'H1 · Built', title: 'H1', kicker: 'H1 · Subway entrances vs people counted', num: () => 'ρ ' + sgn(P.sub_rho),
-    txt: () => `<p>Streets with more subway entrances nearby have more people walking (Spearman ρ ${sgn(P.sub_rho)}, p = ${P.sub_p.toFixed(3)}, n = ${P.ped_sites}).</p><p><b>H1 supported.</b></p>`,
-    notes: () => `H1. Each dot is a count site. Across, the number of subway entrances nearby; up, people per hour. The dots rise together: the correlation is plus ${P.sub_rho.toFixed(2)}, and p is ${P.sub_p.toFixed(3)}, so it is unlikely to be chance. Data on what is built does track real walking. H1 is supported.` },
-  { i: 13, sec: 'H2 · Listed', title: 'H2', kicker: 'H2 · Mapped places vs people counted', num: () => 'ρ ' + sgn(P.vibr_rho),
-    txt: () => `<p>Streets with more mapped shops and venues do not have more people walking (ρ ${sgn(P.vibr_rho)}, p = ${P.vibr_p.toFixed(2)}).</p><p><b>H2 supported:</b> listings show where places are recorded, not where people walk.</p>`,
-    notes: () => `H2. Same sites, but across is now the number and variety of mapped places. There is no pattern: the correlation is about zero, minus ${Math.abs(P.vibr_rho).toFixed(2)}. Where shops are listed does not tell us where people walk. H2 is supported.` },
+    txt: () => `<p><b>Question:</b> can city data measure the walking experience STROLLANE scores?</p><p><b>Hypothesis:</b> partly. A score built from what is <b>built</b> matches real behaviour; a score built from what is only <b>listed</b> does not.</p><p><b>H1</b> Transit Connectivity (from subway entrances) matches real subway use.<br><b>H2</b> Urban Vibrancy (from mapped shops and venues) does not match how many people walk.</p><p>Map: <b>Urban Vibrancy</b>.</p>`,
+    notes: () => `My question: can city data measure the walking experience that STROLLANE scores? I test the two qualities that have real behaviour to compare against. My hypothesis is: partly. H1: Transit Connectivity, built from subway entrances, matches how much people really use the subway. H2: Urban Vibrancy, this map, built from mapped shops and venues, does not match how many people really walk there.` },
+  { i: 12, sec: 'Data', title: 'Data', kicker: 'Extraction and cleaning · two observed truths', num: () => `${H4.stations} · ${H4.sites}`,
+    txt: () => `<p><b>H1 truth:</b> MTA subway ridership, entries per station for one week (6–12 Oct 2025): ${H4.stations} stations, ${K(d3.sum(H4.sta, s => s[2]))} entries. Each station is linked by its entry entrances to the streets within 400 m; its score is their mean Transit Connectivity.</p><p><b>H2 truth:</b> NYC DOT hand counts at ${P.ped_sites} sites, snapped to the street within ${P.ped_snap_m} m; people per hour, median of 4 rounds (Oct 2024 – May 2026).</p><p>Neither is used in any score.</p>`,
+    legend: () => '<span><i></i>Subway station (size = entries)</span><span><i class="w"></i>DOT count site</span>',
+    lay: b => L.truth(b), ov: OV.none,
+    notes: () => `Each hypothesis gets its own real-world data. For transit, MTA ridership: how many people entered each of the ${H4.stations} Manhattan stations in one week of October 2025. As a proof of concept, one ordinary week is enough: a second week ranks the stations almost identically. I linked each station to the streets within 400 metres of its entrances. For vibrancy, the Department of Transportation's hand counts at ${P.ped_sites} sites, turned into people per hour. Neither dataset is used to build any score, so the test is fair.` },
+  { i: 14, sec: 'H1 · Transit', title: 'H1', kicker: 'H1 · Transit Connectivity vs real subway use', num: () => 'ρ ' + sgn(H4.H1.rho),
+    txt: () => `<p>Stations serving streets with a higher Transit score carry more riders (Spearman ρ ${sgn(H4.H1.rho)}, ${ci(H4.H1)}, ${pp(H4.H1)}, n = ${H4.H1.n}).</p><p><b>Result: the Transit score matches.</b> A second week (May 2025) gives the same answer (ρ ${sgn(H4.H1_may.rho)}). Hover a dot for the station.</p>`,
+    legend: null, lay: b => L.sta(b), ov: (b, l) => OV.sta(b, l),
+    notes: () => `H1. Each dot is a subway station. Across, the Transit score of the streets around it; up, how many people entered in that week. The dots rise together: the correlation is plus ${H4.H1.rho.toFixed(2)}, and in ten thousand random shuffles none came this high. A second week, in May, gives the same answer. So the Transit score does match real subway use.` },
+  { i: 13, sec: 'H2 · Vibrancy', title: 'H2', kicker: 'H2 · Urban Vibrancy vs people counted', num: () => 'ρ ' + sgn(H4.H2.rho),
+    txt: () => `<p>Streets with a higher Vibrancy score do not have more people walking (ρ ${sgn(H4.H2.rho)}, ${ci(H4.H2)}, n = ${H4.H2.n}).</p><p><b>Result: the Vibrancy score does not match</b>, as H2 predicted. Listings show where places are recorded, not where people walk.</p>`,
+    legend: null, lay: b => L.vscore(b), ov: (b, l) => OV.ped(b, l),
+    notes: () => `H2. Each dot is a count site. Across, the Vibrancy score; up, people per hour. There is no pattern: the correlation is about zero, minus ${Math.abs(H4.H2.rho).toFixed(2)}. So the Vibrancy score does not match how many people walk, which is what H2 predicted: where shops are listed does not tell us where people walk.` },
   { i: 0, sec: 'Answer', title: 'Partly', kicker: 'Conclusion · limitations · next steps', num: null,
-    txt: () => `<p><b>Partly.</b> Built-environment data reflects real walking; listings do not. STROLLANE should lean on built data and flag listing-based scores as unverified.</p><p><b>Limits:</b> only ${P.ped_sites} sites, mostly busy streets; counts measure how many walk, not how it feels; other qualities (trees, quiet, safety) have no ground truth yet.</p><p><b>Next:</b> rebuild Vibrancy from activity data (MTA subway ridership), not shop listings; test the other qualities with user ratings; then Brooklyn and Queens.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · elianmu.github.io/urban_data_final</p>`,
-    notes: () => `So, can city data reflect real walking? Partly. Data on what is built, like subway entrances, does. Listings of shops and venues do not. For STROLLANE, that means leaning on built data and marking listing-based scores as not yet verified. The limits: only ${P.ped_sites} count sites, mostly on busy streets; a count measures how many people walk, not how it feels; and the other qualities, like trees, quiet and safety, have no real-world data to test yet. Next, I will rebuild the vibrancy score from activity data, subway ridership, instead of shop listings; collect ratings from app users to test the other qualities; and then extend to Brooklyn and Queens. Thank you.` }
+    txt: () => `<p><b>Partly.</b> The score built from subway entrances matches real subway use; the score built from shop listings does not match footfall. STROLLANE should trust built-data scores and flag listing-based ones as unverified.</p><p><b>Limits:</b> behaviour, not feelings; ridership is also demand (busy places get big stations); one week; ${P.ped_sites} busy-street sites; ten qualities not yet tested.</p><p><b>Next:</b> rebuild Vibrancy from activity data, not listings; test other qualities with canopy, noise and user ratings; then Brooklyn and Queens.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · elianmu.github.io/urban_data_final</p>`,
+    notes: () => `So, can city data measure the walking experience? Partly. The transit score, built from what is physically there, matches how people really use the subway. The vibrancy score, built from shop listings, does not match how many people walk. For STROLLANE, that means trusting built-data scores and flagging listing-based ones as unverified. The limits: this measures behaviour, not feelings; ridership also reflects demand, since busy places get big stations; I used one week and ${P.ped_sites} count sites on busy streets; and ten qualities are not tested yet. Next, I will rebuild vibrancy from activity data instead of listings, test other qualities with tree canopy, noise sensors and user ratings, and then extend to Brooklyn and Queens. Thank you.` }
 ];
 let STEPS = SLIDES.map(d => ({ ...ALL[d.i], ...d, chips: false, legend: d.legend || ALL[d.i].legend,
   num: d.num !== undefined ? d.num : ALL[d.i].num, dim: d.dim !== undefined ? d.dim : ALL[d.i].dim }));  // both pages tell the proof-of-concept story
@@ -415,6 +448,10 @@ const tip = $('tip');
 function tipOff() { tip.hidden = true; }
 function tipFor(i) {
   const s = STEPS[step], lay = s.lay.toString(), nm = S.name[S.nm[i]] || 'Unnamed segment';
+  if (lay.includes('L.sta(') || lay.includes('L.truth(')) { const k = staOf.get(i);
+    if (k !== undefined) { const t = H4.sta[k]; return `<small>Subway station · one week, Oct 2025</small>${t[3]}<br>${K(t[2])} entries · Transit score ${t[1].toFixed(1)}`; }
+    return S.ped[i] != null ? `<small>DOT count location</small>${nm}<br>${S.ped[i].toLocaleString()} people per hour` : null; }
+  if (lay.includes('L.vscore(')) return `<small>DOT count location</small>${nm}<br>${S.ped[i].toLocaleString()} people per hour · Vibrancy ${S.d[VIBRANCY][i]}`;
   if (lay.includes('L.ped(')) return `<small>DOT count location</small>${nm}<br>${S.ped[i].toLocaleString()} people per hour`;
   if (lay.includes('L.scatter')) { const t = S.tract[i], tr = S.tracts[t];
     return `<small>Census tract ${tr.g.slice(-6)}</small>Income $${tr.inc.toLocaleString()}<br>${DIMS[dim]} ${tmean[dim].m[t].toFixed(1)} (${tmean[dim].n[t]} streets)`; }

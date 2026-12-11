@@ -1,0 +1,123 @@
+[{"station_complex_id":"10","station_complex":"49 St (N,R,W)","riders":"157392.0"}
+,{"station_complex_id":"103","station_complex":"Bowery (J,Z)","riders":"22756.0"}
+,{"station_complex_id":"107","station_complex":"Broad St (J,Z)","riders":"29746.0"}
+,{"station_complex_id":"118","station_complex":"3 Av (L)","riders":"36401.0"}
+,{"station_complex_id":"119","station_complex":"1 Av (L)","riders":"141218.0"}
+,{"station_complex_id":"13","station_complex":"28 St (R,W)","riders":"66483.0"}
+,{"station_complex_id":"14","station_complex":"23 St (R,W)","riders":"102554.0"}
+,{"station_complex_id":"143","station_complex":"Inwood-207 St (A)","riders":"32124.0"}
+,{"station_complex_id":"144","station_complex":"Dyckman St (A)","riders":"24558.0"}
+,{"station_complex_id":"145","station_complex":"190 St (A)","riders":"16017.0"}
+,{"station_complex_id":"146","station_complex":"181 St (A)","riders":"36368.0"}
+,{"station_complex_id":"147","station_complex":"175 St (A)","riders":"40592.0"}
+,{"station_complex_id":"149","station_complex":"163 St-Amsterdam Av (C)","riders":"18897.0"}
+,{"station_complex_id":"150","station_complex":"155 St (C)","riders":"11383.0"}
+,{"station_complex_id":"151","station_complex":"145 St (A,C,B,D)","riders":"110159.0"}
+,{"station_complex_id":"152","station_complex":"135 St (C,B)","riders":"27436.0"}
+,{"station_complex_id":"153","station_complex":"125 St (A,C,B,D)","riders":"123147.0"}
+,{"station_complex_id":"154","station_complex":"116 St (C,B)","riders":"30115.0"}
+,{"station_complex_id":"155","station_complex":"Cathedral Pkwy (110 St) (C,B)","riders":"36043.0"}
+,{"station_complex_id":"156","station_complex":"103 St (C,B)","riders":"21348.0"}
+,{"station_complex_id":"157","station_complex":"96 St (C,B)","riders":"44796.0"}
+,{"station_complex_id":"158","station_complex":"86 St (C,B)","riders":"53298.0"}
+,{"station_complex_id":"159","station_complex":"81 St-Museum of Natural History (C,B)","riders":"65931.0"}
+,{"station_complex_id":"16","station_complex":"8 St-NYU (R,W)","riders":"98953.0"}
+,{"station_complex_id":"160","station_complex":"72 St (C,B)","riders":"53556.0"}
+,{"station_complex_id":"162","station_complex":"50 St (C,E)","riders":"103067.0"}
+,{"station_complex_id":"164","station_complex":"34 St-Penn Station (A,C,E)","riders":"405303.0"}
+,{"station_complex_id":"165","station_complex":"23 St (C,E)","riders":"100147.0"}
+,{"station_complex_id":"167","station_complex":"W 4 St-Wash Sq (A,C,E,B,D,F,M)","riders":"249182.0"}
+,{"station_complex_id":"168","station_complex":"Spring St (C,E)","riders":"72083.0"}
+,{"station_complex_id":"169","station_complex":"Canal St (A,C,E)","riders":"87735.0"}
+,{"station_complex_id":"17","station_complex":"Prince St (R,W)","riders":"81263.0"}
+,{"station_complex_id":"20","station_complex":"City Hall (R,W)","riders":"26087.0"}
+,{"station_complex_id":"22","station_complex":"Rector St (R,W)","riders":"26145.0"}
+,{"station_complex_id":"220","station_complex":"155 St (B,D)","riders":"12107.0"}
+,{"station_complex_id":"222","station_complex":"Roosevelt Island (M)","riders":"46238.0"}
+,{"station_complex_id":"223","station_complex":"Lexington Av/63 St (M,Q)","riders":"93917.0"}
+,{"station_complex_id":"224","station_complex":"57 St (M)","riders":"78337.0"}
+,{"station_complex_id":"225","station_complex":"47-50 Sts-Rockefeller Ctr (B,D,F,M)","riders":"256640.0"}
+,{"station_complex_id":"228","station_complex":"23 St (F,M)","riders":"133143.0"}
+,{"station_complex_id":"231","station_complex":"Grand St (B,D)","riders":"120079.0"}
+,{"station_complex_id":"232","station_complex":"2 Av (F)","riders":"99022.0"}
+,{"station_complex_id":"234","station_complex":"East Broadway (F)","riders":"75518.0"}
+,{"station_complex_id":"276","station_complex":"5 Av/53 St (E,F)","riders":"79691.0"}
+,{"station_complex_id":"277","station_complex":"7 Av (E,B,D)","riders":"87796.0"}
+,{"station_complex_id":"296","station_complex":"Marble Hill-225 St (1)","riders":"22443.0"}
+,{"station_complex_id":"297","station_complex":"215 St (1)","riders":"12582.0"}
+,{"station_complex_id":"298","station_complex":"207 St (1)","riders":"30134.0"}
+,{"station_complex_id":"299","station_complex":"Dyckman St (1)","riders":"36079.0"}
+,{"station_complex_id":"300","station_complex":"191 St (1)","riders":"37578.0"}
+,{"station_complex_id":"301","station_complex":"181 St (1)","riders":"51834.0"}
+,{"station_complex_id":"303","station_complex":"157 St (1)","riders":"48268.0"}
+,{"station_complex_id":"304","station_complex":"145 St (1)","riders":"43010.0"}
+,{"station_complex_id":"305","station_complex":"137 St-City College (1)","riders":"59067.0"}
+,{"station_complex_id":"306","station_complex":"125 St (1)","riders":"46659.0"}
+,{"station_complex_id":"307","station_complex":"116 St-Columbia University (1)","riders":"85022.0"}
+,{"station_complex_id":"308","station_complex":"Cathedral Pkwy (110 St) (1)","riders":"65435.0"}
+,{"station_complex_id":"309","station_complex":"103 St (1)","riders":"62013.0"}
+,{"station_complex_id":"310","station_complex":"96 St (1,2,3)","riders":"171482.0"}
+,{"station_complex_id":"311","station_complex":"86 St (1)","riders":"87981.0"}
+,{"station_complex_id":"312","station_complex":"79 St (1)","riders":"78954.0"}
+,{"station_complex_id":"313","station_complex":"72 St (1,2,3)","riders":"197982.0"}
+,{"station_complex_id":"314","station_complex":"66 St-Lincoln Center (1)","riders":"115269.0"}
+,{"station_complex_id":"316","station_complex":"50 St (1)","riders":"139423.0"}
+,{"station_complex_id":"318","station_complex":"34 St-Penn Station (1,2,3)","riders":"360907.0"}
+,{"station_complex_id":"319","station_complex":"28 St (1)","riders":"67820.0"}
+,{"station_complex_id":"320","station_complex":"23 St (1)","riders":"68932.0"}
+,{"station_complex_id":"321","station_complex":"18 St (1)","riders":"38000.0"}
+,{"station_complex_id":"323","station_complex":"Christopher St-Stonewall (1)","riders":"68105.0"}
+,{"station_complex_id":"324","station_complex":"Houston St (1)","riders":"73450.0"}
+,{"station_complex_id":"325","station_complex":"Canal St (1)","riders":"27623.0"}
+,{"station_complex_id":"326","station_complex":"Franklin St (1)","riders":"31717.0"}
+,{"station_complex_id":"327","station_complex":"Chambers St (1,2,3)","riders":"92285.0"}
+,{"station_complex_id":"328","station_complex":"WTC Cortlandt (1)","riders":"94071.0"}
+,{"station_complex_id":"329","station_complex":"Rector St (1)","riders":"38885.0"}
+,{"station_complex_id":"333","station_complex":"Wall St (2,3)","riders":"88605.0"}
+,{"station_complex_id":"392","station_complex":"125 St (4,5,6)","riders":"120340.0"}
+,{"station_complex_id":"393","station_complex":"116 St (6)","riders":"59380.0"}
+,{"station_complex_id":"394","station_complex":"110 St (6)","riders":"48480.0"}
+,{"station_complex_id":"395","station_complex":"103 St (6)","riders":"58623.0"}
+,{"station_complex_id":"396","station_complex":"96 St (6)","riders":"80265.0"}
+,{"station_complex_id":"397","station_complex":"86 St (4,5,6)","riders":"230584.0"}
+,{"station_complex_id":"398","station_complex":"77 St (6)","riders":"129406.0"}
+,{"station_complex_id":"399","station_complex":"68 St-Hunter College (6)","riders":"121704.0"}
+,{"station_complex_id":"403","station_complex":"33 St (6)","riders":"119498.0"}
+,{"station_complex_id":"404","station_complex":"28 St (6)","riders":"87969.0"}
+,{"station_complex_id":"405","station_complex":"23 St-Baruch College (6)","riders":"124594.0"}
+,{"station_complex_id":"407","station_complex":"Astor Pl (6)","riders":"67846.0"}
+,{"station_complex_id":"409","station_complex":"Spring St (6)","riders":"52974.0"}
+,{"station_complex_id":"413","station_complex":"Wall St (4,5)","riders":"77659.0"}
+,{"station_complex_id":"414","station_complex":"Bowling Green (4,5)","riders":"106863.0"}
+,{"station_complex_id":"436","station_complex":"Harlem-148 St (3)","riders":"11181.0"}
+,{"station_complex_id":"437","station_complex":"145 St (3)","riders":"11707.0"}
+,{"station_complex_id":"438","station_complex":"135 St (2,3)","riders":"51034.0"}
+,{"station_complex_id":"439","station_complex":"125 St (2,3)","riders":"64472.0"}
+,{"station_complex_id":"440","station_complex":"116 St (2,3)","riders":"44842.0"}
+,{"station_complex_id":"441","station_complex":"110 St-Malcolm X Plaza (2,3)","riders":"33449.0"}
+,{"station_complex_id":"471","station_complex":"34 St-Hudson Yards (7)","riders":"188806.0"}
+,{"station_complex_id":"475","station_complex":"96 St (Q)","riders":"88633.0"}
+,{"station_complex_id":"476","station_complex":"86 St (Q)","riders":"124809.0"}
+,{"station_complex_id":"477","station_complex":"72 St (Q)","riders":"149249.0"}
+,{"station_complex_id":"601","station_complex":"14 St/6 Av (1,2,3,L,F,M)","riders":"236514.0"}
+,{"station_complex_id":"602","station_complex":"14 St-Union Sq (4,5,6,L,N,Q,R,W)","riders":"507884.0"}
+,{"station_complex_id":"605","station_complex":"168 St-Washington Hts (1,A,C)","riders":"114590.0"}
+,{"station_complex_id":"607","station_complex":"34 St-Herald Sq (B,D,F,M,N,Q,R,W)","riders":"508401.0"}
+,{"station_complex_id":"609","station_complex":"42 St-Bryant Pk/5 Av (7,B,D,F,M)","riders":"255957.0"}
+,{"station_complex_id":"610","station_complex":"Grand Central-42 St (4,5,6,7,S)","riders":"749048.0"}
+,{"station_complex_id":"611","station_complex":"Times Sq-42 St/Port Authority Bus Terminal (1,2,3,7,A,C,E,N,Q,R,W,S)","riders":"938936.0"}
+,{"station_complex_id":"612","station_complex":"Lexington Av/51-53 Sts (6,E,F)","riders":"264703.0"}
+,{"station_complex_id":"613","station_complex":"Lexington Av/59 St (4,5,6,N,R,W)","riders":"239754.0"}
+,{"station_complex_id":"614","station_complex":"59 St-Columbus Circle (1,A,C,B,D)","riders":"361996.0"}
+,{"station_complex_id":"618","station_complex":"14 St/8 Av (A,C,E,L)","riders":"246456.0"}
+,{"station_complex_id":"619","station_complex":"Broadway-Lafayette St/Bleecker St (6,B,D,F,M)","riders":"212485.0"}
+,{"station_complex_id":"622","station_complex":"Brooklyn Bridge-City Hall/Chambers St (4,5,6,J,Z)","riders":"128000.0"}
+,{"station_complex_id":"623","station_complex":"Canal St (6,J,Z,N,Q,R,W)","riders":"242218.0"}
+,{"station_complex_id":"624","station_complex":"Chambers St/WTC/Park Place/Cortlandt St (2,3,A,C,E,R,W)","riders":"288384.0"}
+,{"station_complex_id":"625","station_complex":"Delancey St-Essex St (F,M,J,Z)","riders":"157391.0"}
+,{"station_complex_id":"628","station_complex":"Fulton St (2,3,4,5,A,C,J,Z)","riders":"420763.0"}
+,{"station_complex_id":"635","station_complex":"Whitehall St-South Ferry (1,R,W)","riders":"138300.0"}
+,{"station_complex_id":"8","station_complex":"5 Av/59 St (N,R,W)","riders":"79891.0"}
+,{"station_complex_id":"9","station_complex":"57 St-7 Av (N,Q,R,W)","riders":"178231.0"}
+,{"station_complex_id":"TRAM1","station_complex":"RI Tramway (Manhattan)","riders":"29479.0"}
+,{"station_complex_id":"TRAM2","station_complex":"RI Tramway (Roosevelt)","riders":"26026.0"}]

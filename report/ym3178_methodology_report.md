@@ -1,4 +1,4 @@
-# Can City Data Reflect Real Walking? Methodology Report
+# Can City Data Measure the Walking Experience? Methodology Report
 
 **PLA6619 Urban Data · Term Project · Yizhang Mu (ym3178) · December 2026**
 
@@ -6,74 +6,83 @@ Deliverable: the web presentation `ym3178_presentation.html` (link in `ym3178_we
 
 ## 1. Context and path
 
-STROLLANE, my capstone, scores every Manhattan street on twelve walking qualities and recommends routes. As agreed in the proposal feedback, this course project is its **proof of concept**: Manhattan only, judged on data extraction, cleaning and analysis.
+STROLLANE, my capstone, uses NYC open data to score the walking experience of every Manhattan street on twelve qualities, and recommends routes from those scores. As agreed in the proposal feedback, this course project is its **proof of concept**: Manhattan only, judged on data extraction, cleaning and analysis.
 
-The project took several turns. My first questions asked whether open data described *walking experience* or *whose city* it described. Neither could be tested: experience is not recorded anywhere street by street, and comparing twelve scores built by my own rules with each other risks finding only my rules. The final question is narrower and testable because both sides are measured independently:
+A score is only useful if it matches what people really do. Of the twelve qualities, two have observed behaviour in open data to compare against, so the project tests those two, each against its own truth:
 
-**Research question.** Can NYC city data reflect how people really walk on a street?
+**Research question.** Can city data measure the walking experience that STROLLANE scores?
 
-**Main hypothesis.** Partly: data on what is *built* can; data on what is only *listed* cannot.
+**Main hypothesis.** Partly: a score built from what is *built* matches real behaviour; a score built from what is only *listed* does not.
 
-- **H1 · Built.** Subway entrances (feeding *Transit Connectivity*) track how many people walk on a street.
-- **H2 · Listed.** Mapped shops and venues (feeding *Urban Vibrancy*) do not.
+- **H1 · Transit Connectivity** (built from MTA subway entrances: how many within 400 m, how far to the nearest) **matches** how much people really use the subway, measured by MTA ridership.
+- **H2 · Urban Vibrancy** (built from OpenStreetMap shops and venues within 150 m) **does not match** how many people really walk there, measured by NYC DOT pedestrian counts.
 
-"How people walk" is measured as **people per hour**. It is how many walk, not how the walk feels.
+An earlier draft tested subway entrances against pedestrian counts, but footfall measures liveliness, not how easy the subway is to reach, so Transit now has its own truth. Both truths record behaviour, not feelings; neither is used in any score, so the tests are not circular.
 
 ## 2. Data extraction
 
-Ground truth is the NYC DOT Bi-Annual Pedestrian Counts, the only observed footfall in the pipeline. It is never used in any score, so the test is not circular. The STROLLANE pipeline loaded 17 sources (Table 3) onto 10,533 street segments (1,033 km), cut from NYC LION centrelines with highways, ramps, bridges and ferry lines removed, in UTM 18N metres (EPSG:32618). For this project I re-extracted the two tables the tests depend on: the DOT counts (36 Manhattan sites, twelve periods over four rounds, October 2024 to May 2026) and the MTA subway entrances, downloaded again from the data.ny.gov API on 10 December 2026 (868 Manhattan records).
+The STROLLANE pipeline loaded 17 sources (Table 3) onto 10,533 street segments (1,033 km), cut from NYC LION centrelines with highways, ramps, bridges and ferry lines removed, in UTM 18N metres (EPSG:32618). For this project I extracted the three tables the tests depend on through their open-data APIs:
+
+- **MTA Subway Hourly Ridership (Beginning 2025)**. A year is tens of millions of rows, more than a proof of concept needs, so I sampled one ordinary week, 6–12 October 2025, summed per station on the server (123 Manhattan rows, 14.66 million entries), plus a second week, 5–11 May 2025, to check that one week is representative.
+- **MTA Subway Entrances and Exits: 2024** (868 Manhattan records), which places each station on the street network.
+- **NYC DOT Bi-Annual Pedestrian Counts**: 36 Manhattan sites, twelve periods over four rounds, October 2024 to May 2026.
 
 ## 3. Data cleaning
 
-**Counts.** Period totals were divided by period length (weekday 7–9 AM: 2 h; weekday 4–7 PM: 3 h; Saturday 12–2 PM: 2 h). Zero or missing totals mean "not counted", so they are dropped, not read as zero people; all 36 sites had twelve valid periods. Each site's rate is the median of its periods, so one unusual day cannot dominate. Rates range from 341 to 5,464 people per hour (median 2,168).
+**Ridership.** The two MTA tables share a station complex ID; all 121 complexes with entrances matched. Two rows for the Roosevelt Island Tramway, reported in the same table, have no subway entrance and were dropped.
 
-**Sites to streets.** Each count is a mid-block screenline, so it was attached to the nearest segment within 30 m (largest snap 18.7 m), close enough to avoid cross streets. My recomputation reproduces the pipeline's stored value to within 0.0003 people per hour.
+**Entrances.** Only entrances that allow entry were kept (840); 28 exit-only stairs bring no one in. No coordinates were missing; 10 duplicate coordinates were kept, since two stairs can share a geocoded point. Counting entrances within 400 m reproduces the pipeline on 10,527 of 10,533 segments.
 
-**Entrances.** Only entrances that allow entry were kept (840); 28 exit-only stairs were dropped because they bring no one onto a street. No coordinates were missing; 10 duplicate coordinates were kept and counted, since two stairs can share a geocoded point. Counting entrances within 400 m reproduces the pipeline on 10,527 of 10,533 segments and on all 36 test sites.
+**Stations to streets.** Transit Connectivity is a street score and ridership a station total, so each station was linked to every street whose midpoint lies within 400 m (about five minutes' walk) of one of its entry entrances (median 113 streets). Its Transit score is their mean.
 
-**Pipeline cleaning** (upstream, summarised because it shaped every score): the tree inventory's "full" records include 11,703 dead and 4,401 unknown trees; NYPD complaint dates reach back to the year 1010, so 406 rows were rejected and 4 reports dated before their incident quarantined; 11 % of segments have no roadway width and are scored on what exists, never as zero.
+**Counts.** Period totals were divided by period length (weekday AM 2 h, PM 3 h, Saturday midday 2 h). Zero or missing totals mean "not counted" and were dropped; all 36 sites had twelve valid periods. Each site's rate is the median of its periods (341 to 5,464 people per hour, median 2,168). Each site was snapped to the nearest segment within 30 m (largest snap 18.7 m), reproducing the pipeline's value to within 0.0003.
+
+**Pipeline cleaning** (upstream): the tree inventory includes 11,703 dead and 4,401 unknown trees; NYPD complaint dates reach back to the year 1010, so 406 rows were rejected and 4 quarantined; 11 % of segments lack roadway width and are scored on what exists, never as zero.
 
 ## 4. Analysis
 
-Each predictor was ranked against people per hour with **Spearman's ρ**. Ranks suit skewed counts and need no straight-line assumption. With only 36 sites, every ρ carries a **permutation p** (10,000 shuffles of the counts) and a **bootstrap 95 % interval** (10,000 resamples of the sites), with a fixed seed so results reproduce.
+Each score was ranked against its truth with **Spearman's ρ**: ranks suit skewed counts and need no straight-line assumption. Every ρ carries a **permutation p** (10,000 shuffles) and a **bootstrap 95 % interval** (10,000 resamples), with a fixed seed.
 
-| Hypothesis | Predictor | ρ | permutation p | 95 % interval | Result |
-|---|---|---|---|---|---|
-| H1 · Built | Subway entrances within 400 m | +0.447 | 0.0055 | +0.09 to +0.73 | supported |
-| H2 · Listed | Vibrancy index, OSM places within 150 m | −0.022 | 0.896 | −0.40 to +0.35 | supported |
+| Hypothesis | Score vs observed truth | n | ρ | permutation p | 95 % interval | Result |
+|---|---|---|---|---|---|---|
+| H1 | Transit Connectivity vs subway entries in one week | 121 stations | +0.417 | < 0.0001 | +0.25 to +0.56 | matches, as predicted |
+| H2 | Urban Vibrancy vs people per hour | 36 sites | −0.028 | 0.870 | −0.41 to +0.34 | no match, as predicted |
 
 *Table 1. The two tests (notebook §4, Figures 2–4).*
 
-**Robustness** (Table 2). H1 holds at 200 m and weakens at 800 m, as expected when entrances a ten-minute walk away count as "nearby". H2 is not hidden by mixing count with variety: neither half relates to footfall.
+**Robustness** (Table 2). A second week ranks the stations almost identically (ρ = 0.991 between weeks) and gives the same H1 result. H1 holds within 200 m but fades at 800 m, where each catchment spans much of Midtown or Downtown and station averages converge. It is strongest on the raw entrance count, partly because busy stations have many entrances. H2 stays near zero however the vibrancy data is cut.
 
 | Variant | ρ | permutation p | 95 % interval |
 |---|---|---|---|
-| Subway entrances within 200 m | +0.426 | 0.0085 | +0.09 to +0.72 |
-| Subway entrances within 800 m | +0.327 | 0.050 | −0.05 to +0.62 |
-| OSM place count only | −0.069 | 0.694 | −0.39 to +0.25 |
-| OSM place variety only | +0.036 | 0.841 | −0.31 to +0.40 |
+| H1 · second week (5–11 May 2025) | +0.405 | < 0.001 | +0.24 to +0.55 |
+| H1 · streets within 200 m | +0.511 | < 0.001 | +0.34 to +0.65 |
+| H1 · streets within 800 m | +0.145 | 0.113 | −0.03 to +0.31 |
+| H1 · entry entrances per station | +0.740 | < 0.001 | +0.62 to +0.83 |
+| H2 · raw vibrancy index | −0.022 | 0.899 | −0.40 to +0.35 |
+| H2 · OSM place count only | −0.069 | 0.687 | −0.39 to +0.27 |
+| H2 · OSM place variety only | +0.036 | 0.832 | −0.31 to +0.39 |
 
-*Table 2. Robustness checks (notebook §4b).*
-
-**Whole scores.** The app ranks streets by full quality scores, not single indicators, so both tests were re-run on them: Transit Connectivity (subway entrance count plus walking distance to the nearest entrance) ρ = +0.489 (p = 0.0025), Urban Vibrancy (the vibrancy index alone) ρ = −0.028 (p = 0.87). The result holds for the scores STROLLANE actually uses.
+*Table 2. Robustness checks (notebook §4b; 2,000 resamples each).*
 
 ## 5. Results and use
 
-The main hypothesis holds: city data reflects real walking **partly**. Built infrastructure tracks footfall; listings do not. For STROLLANE, this means relying on built data and rebuilding Urban Vibrancy from activity data such as MTA hourly subway ridership, which records people rather than shops.
+The main hypothesis holds: city data measures the walking experience **partly**. The score built from physical infrastructure matches real subway use; the score built from listings does not match footfall. For STROLLANE, built-data scores can be trusted and listing-based ones should be flagged as unverified, with Urban Vibrancy rebuilt from activity data and tested on new count rounds.
 
-**Response to the proposal feedback.** The feedback suggested narrowing the project to a proof of concept. I narrowed it to Manhattan and to the two of STROLLANE's twelve qualities that have real-world data to test against, Transit Connectivity and Urban Vibrancy; the other ten have no street-level ground truth in open data. The questions on landmark types, tree granularity and network analysis therefore concern the full app and are left to the capstone. In brief, its pipeline uses designated LPC individual landmark lots only, street trees from the Forestry inventory (park woodland is not recorded), and walking distances computed once on the OpenStreetMap walking graph so routing never searches the whole city. The interactive element here is the website: hovering a count site or a scatterplot dot shows its street and people per hour.
+**Response to the proposal feedback.** As suggested, I narrowed the project to a proof of concept: Manhattan, and the two qualities with observed truth in open data. The questions on landmark types, tree granularity and network analysis concern the full app and are left to the capstone. In brief, its pipeline uses designated LPC individual landmark lots only, street trees from the Forestry inventory, and walking distances computed once on the OpenStreetMap walking graph. The interactive element is the website: hovering a station or count site shows its name and observed value.
 
 ## 6. Limitations
 
-- **Thirty-six sites**, chosen by DOT on busy corridors, so quiet residential streets are absent. That is enough to detect H1, not to rule out a weak H2 effect.
-- **Counts are not experience.** Ten qualities (trees, quiet, safety …) have no street-level ground truth; the next step is ratings from app users.
-- **No re-fitting on these sites.** Trying predictors until one matches these counts would overfit; a rebuilt Vibrancy must be tested on new rounds or ratings.
+- **Behaviour, not feelings.** Ridership shows people use a station, not that reaching it is pleasant; counts show how many walk, not how it feels.
+- **Ridership is also demand.** Large stations sit where jobs and visitors are, so H1 shows the score points to well-used stations, not why.
+- **Samples.** Two weeks of ridership; 36 count sites on busy corridors, enough to show no clear relationship for Vibrancy, not to rule out a weak one.
+- **Ten qualities untested.** They need other observed data (canopy imagery, noise sensors) or ratings from app users.
 - **Manhattan only**, as scoped.
 
 ## Data sources and tools
 
 | Source | Publisher | Link | Retrieved | Records |
 |---|---|---|---|---|
+| Subway Hourly Ridership: Beginning 2025 | MTA | data.ny.gov/d/5wq4-mkjj | 2026-12-11 | 2 weeks, 123 stations |
 | Bi-Annual Pedestrian Counts | NYC DOT | data.cityofnewyork.us/d/cqsj-cfgu | 2026-11-10 | 36 |
 | Subway Entrances and Exits: 2024 | MTA | data.ny.gov/d/i9wp-a4ja | 2026-12-10 | 868 (840 entry) |
 | Street Centerline (LION) | NYC DCP | data.cityofnewyork.us/d/inkn-q76z | 2026-10-23 | 10,533 segments |
@@ -90,7 +99,7 @@ The main hypothesis holds: city data reflects real walking **partly**. Built inf
 | NYCCAS annual NO₂ (context only) | NYC DOHMH | data.cityofnewyork.us/d/c3uy-2p5r | 2026-11-10 | 12 |
 | Land Cover 2021 (not acquired) | TNC / UVM | data.cityofnewyork.us/d/he6d-2qns | — | — |
 
-*Table 3. Every source in the pipeline manifest, with the two re-extracted here listed first.*
+*Table 3. Every source in the pipeline manifest, with the three extracted here listed first.*
 
 **Tools.** Python 3 with pandas, GeoPandas and Shapely (spatial joins, 30 m and 400 m queries in EPSG:32618), SciPy (Spearman ρ), Matplotlib (Figures 1–4), OSMnx (walking graph; Boeing 2017), and D3 with canvas for the web presentation.
 

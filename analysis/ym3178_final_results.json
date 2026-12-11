@@ -1,84 +1,110 @@
 {
  "H1": {
-  "rho": 0.447,
-  "p_spearman": 0.0063,
-  "p_perm": 0.0055,
+  "rho": 0.417,
+  "p_spearman": 1.98e-06,
+  "p_perm": 0.0,
   "ci95": [
-   0.09,
-   0.73
+   0.25,
+   0.56
   ],
-  "n": 36
+  "n": 121
  },
  "H2": {
-  "rho": -0.022,
-  "p_spearman": 0.8969,
-  "p_perm": 0.8964,
+  "rho": -0.028,
+  "p_spearman": 0.869,
+  "p_perm": 0.8696,
   "ci95": [
-   -0.4,
-   0.35
+   -0.41,
+   0.34
   ],
   "n": 36
  },
  "robustness": [
   {
-   "test": "subway entrances within 200 m",
-   "rho": 0.426,
-   "p_perm": 0.0085,
+   "test": "H1 \u00b7 Transit score, streets within 200 m",
+   "rho": 0.511,
+   "p_perm": 0.0,
    "ci95": [
-    0.09,
-    0.72
-   ]
+    0.34,
+    0.65
+   ],
+   "n": 121
   },
   {
-   "test": "subway entrances within 400 m",
-   "rho": 0.447,
-   "p_perm": 0.0055,
+   "test": "H1 \u00b7 Transit score, streets within 800 m",
+   "rho": 0.145,
+   "p_perm": 0.113,
    "ci95": [
-    0.09,
-    0.73
-   ]
+    -0.03,
+    0.31
+   ],
+   "n": 121
   },
   {
-   "test": "subway entrances within 800 m",
-   "rho": 0.327,
-   "p_perm": 0.05,
+   "test": "H1 \u00b7 second week (5\u201311 May 2025)",
+   "rho": 0.405,
+   "p_perm": 0.0,
    "ci95": [
-    -0.05,
-    0.62
-   ]
+    0.24,
+    0.55
+   ],
+   "n": 121
   },
   {
-   "test": "OSM place count (poi_n)",
+   "test": "H1 \u00b7 raw input: entry entrances per station",
+   "rho": 0.74,
+   "p_perm": 0.0,
+   "ci95": [
+    0.62,
+    0.83
+   ],
+   "n": 121
+  },
+  {
+   "test": "H2 \u00b7 raw input: vibrancy index",
+   "rho": -0.022,
+   "p_perm": 0.8985,
+   "ci95": [
+    -0.4,
+    0.35
+   ],
+   "n": 36
+  },
+  {
+   "test": "H2 \u00b7 OSM place count only",
    "rho": -0.069,
-   "p_perm": 0.6935,
+   "p_perm": 0.6865,
    "ci95": [
     -0.39,
-    0.25
-   ]
+    0.27
+   ],
+   "n": 36
   },
   {
-   "test": "OSM place variety (diversity_h)",
+   "test": "H2 \u00b7 OSM place variety only",
    "rho": 0.036,
-   "p_perm": 0.841,
+   "p_perm": 0.8315,
    "ci95": [
     -0.31,
-    0.4
-   ]
+    0.39
+   ],
+   "n": 36
   }
  ],
- "qualities": [
-  {
-   "quality": "Transit Connectivity",
-   "rho": 0.489,
-   "p": 0.0025,
-   "n": 36
-  },
-  {
-   "quality": "Urban Vibrancy",
-   "rho": -0.028,
-   "p": 0.8691,
-   "n": 36
-  }
+ "week": [
+  "2025-10-06T00:00:00",
+  "2025-10-13T00:00:00"
+ ],
+ "week2": [
+  "2025-05-05T00:00:00",
+  "2025-05-12T00:00:00"
+ ],
+ "week_to_week_rho": 0.991,
+ "stations": 121,
+ "riders_week": 14600655,
+ "dropped_rows": [
+  "RI Tramway (Manhattan)",
+  "RI Tramway (Roosevelt)"
  ],
  "sites": 36,
  "entrances_entry": 840,
