@@ -34,7 +34,7 @@ app.append('</div>')
 out = REPO / 'report/ym3178_methodology_report.html'
 out.write_text(f'<!DOCTYPE html><html><head><meta charset="utf-8"><title>ym3178 methodology report</title><style>{CSS}</style></head><body>'
                + body + '\n' + '\n'.join(app) + '</body></html>')
-pdf = REPO / 'ym3178_methodology_report.pdf'
+pdf = REPO / 'ym3178_submission/ym3178_methodology_report.pdf'
 subprocess.run(['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '--headless', '--disable-gpu', '--no-pdf-header-footer',
                 f'--print-to-pdf={pdf}', out.as_uri()], check=True, capture_output=True)
 print('wrote', out.relative_to(REPO), 'and', pdf.relative_to(REPO))

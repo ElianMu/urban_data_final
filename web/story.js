@@ -32,7 +32,7 @@ let anim = null, last = -1, vx = null, vy = null;   // last step shown; via poin
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-Promise.all(['story', 'h1', 'h2', 'h3', 'poc', 'h4'].map(n => fetch(`web/data/${n}.json?v=30`).then(r => r.json())))
+Promise.all(['story', 'h1', 'h2', 'h3', 'poc', 'h4'].map(n => fetch(`web/data/${n}.json?v=31`).then(r => r.json())))
   .then(([s, a, b, c, d, e]) => { S = s; H1 = a; H2 = b; H3 = c; P = d; H4 = e; init(); });
 
 /* ---------- derived data ---------- */
@@ -400,7 +400,7 @@ const ALL = [
   { sec: 'Conclusion', title: 'Whose<br>city?', kicker: 'Conclusion', chips: true,
     txt: () => `<p>Public data does describe Manhattan's walking environment block by block (H1). But it describes the city that gets recorded: richer tracts score higher through what is mapped more than what is built (H2), and some records measure who reports as much as what happens (H3).</p>
 <p>Limits: the scores are partly built from the listings they are tested against; only ${H3.ped_truth.n} sites have counted footfall; tract averages are not anyone's experience; there is no sound or canopy data.</p>
-<p><a href="analysis/ym3178_methodology.ipynb">Methodology notebook</a> · <a href="ym3178_methodology_report.pdf">Methodology report (PDF)</a></p>
+<p><a href="analysis/ym3178_methodology.ipynb">Methodology notebook</a> · <a href="ym3178_submission/ym3178_methodology_report.pdf">Methodology report (PDF)</a></p>
 <p class="src">Data: NYC DCP LION; NYC Parks trees and properties; LPC landmark lots; NYC 311 noise; NYPD complaints and collisions; NYC DOT sidewalks, seating, curb ramps and pedestrian counts; waterfront access; MTA subway entrances; OpenStreetMap; ACS 2020–24 B19013 and B01003 via Census Reporter. Street scores from the STROLLANE pipeline.</p>`,
     legend: ramp, lay: b => L.map(b) }
 ];

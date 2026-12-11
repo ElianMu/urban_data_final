@@ -34,8 +34,7 @@ Presentation version (arrow keys to advance, N for speaker notes): <https://elia
 | `analysis/ym3178_build_report.py`, `report/` | Builds the methodology report PDF from `report/ym3178_methodology_report.md`. |
 | `data/external/` | The raw tables above, plus census tract data used by the data-preparation notebook. |
 | `figures/` | Figures 1–4, plus two from the earlier exploration. |
-| `slides_assets/deck/` | The six slide images used in the PDF, the PPTX and the Google Slides copy. |
-| `ym3178_presentation.pptx` | The same six slides as PowerPoint, with the speaker script in the notes. |
+| `slides/` | The presentation as PowerPoint (`ym3178_presentation.pptx`, speaker script in the notes), the six slide images in `slides/deck/`, used for the PDF, the PPTX and the Google Slides copy, and earlier drafts in `slides/old/`. |
 | `code/` | The upstream STROLLANE pipeline that built the street scores (see `code/README.md`). |
 
 ## Reproduce
