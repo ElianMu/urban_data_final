@@ -32,7 +32,7 @@ let anim = null, last = -1, vx = null, vy = null;   // last step shown; via poin
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-Promise.all(['story', 'h1', 'h2', 'h3', 'poc', 'h4'].map(n => fetch(`web/data/${n}.json?v=28`).then(r => r.json())))
+Promise.all(['story', 'h1', 'h2', 'h3', 'poc', 'h4'].map(n => fetch(`web/data/${n}.json?v=30`).then(r => r.json())))
   .then(([s, a, b, c, d, e]) => { S = s; H1 = a; H2 = b; H3 = c; P = d; H4 = e; init(); });
 
 /* ---------- derived data ---------- */
@@ -489,6 +489,17 @@ function go(i) {
   document.body.classList.add('out'); clearTimeout(go.t);
   go.t = setTimeout(() => { document.body.classList.remove('out'); render(false); }, 260);
 }
+// Short windows: shrink the type step by step until the caption sits below the title.
+// Layout boxes (offsetTop/offsetHeight) ignore the entrance transforms, so the check is exact.
+function fit(num) {
+  const st = document.body.style, head = $('head'), cap = $('cap'), n = $('num'), was = n.textContent;
+  n.textContent = num;   // measure with the final number; the count-up may still show the last slide's
+  let k = 1;
+  const set = () => { st.setProperty('--k', k); st.setProperty('--k2', Math.max(k, .8)); };
+  set();
+  while (k > .5 && cap.offsetTop < head.offsetTop + head.offsetHeight + 20) { k = +(k - .04).toFixed(2); set(); }
+  n.textContent = was;
+}
 function render(soft) {
   if (STATIC) size();   // headless capture: the window may be resized after the first frame
   const s = STEPS[step];
@@ -501,6 +512,7 @@ function render(soft) {
   $('count').textContent = String(step + 1).padStart(2, '0') + ' / ' + STEPS.length; $('sec').textContent = s.sec;
   $('ticks').querySelectorAll('b').forEach((b, j) => { b.classList.toggle('on', j === step); b.classList.toggle('done', j < step); });
   $('prev').disabled = step === 0; $('next').disabled = step === STEPS.length - 1;
+  if (LIGHT) fit(s.num ? s.num() : '');
   const b = box(), l = s.lay(b) || {};
   (s.ov || OV.none)(b, l);
   if (LIGHT && !soft && !STATIC) {   // replay the entrance: kicker wipe, title rises, paragraphs follow, charts wipe in
