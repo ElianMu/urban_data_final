@@ -10,6 +10,9 @@ Inputs (paths can be overridden with environment variables):
 """
 import json
 import os
+import re
+
+from scipy.stats import spearmanr
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PARENT = os.path.dirname(ROOT)
@@ -46,5 +49,29 @@ poc = {
     'sidewalk_coverage': ind['sidewalk_pct']['coverage'],
     'seats_linked': ind['seat_access_m']['notes'][0],
 }
+# --- the two tests the presentation makes -------------------------------------------------------
+# Ground truth: NYC DOT bi-annual pedestrian counts, snapped to street segments by the pipeline and
+# kept out of every score (role "validation"), so they can test the scores without circularity.
+ped = ind['ped_flow_observed']
+poc['ped_note'] = ped['notes'][0]
+poc['ped_sites'] = int(re.search(r'(\d+) segments carry', ped['notes'][0]).group(1))
+poc['ped_snap_m'] = int(re.search(r'snapped ≤ (\d+) m', ped['notes'][0]).group(1))
+# H1 city data on what is built: MTA subway entrances that allow entry, within 400 m
+poc['sub_radius_m'] = ind['sub_n']['params']['radius_m']
+poc['sub_entrances'] = int(re.search(r'(\d+) entry-permitted', ind['sub_n']['notes'][0]).group(1))
+# H2 city data on what is listed: OpenStreetMap places within 150 m, count x diversity
+poc['vibr_radius_m'] = ind['vibr_idx']['params']['radius_m']
+
+# Recompute both Spearman tests from the per-segment values the web page ships (story.json),
+# so the slide numbers are checked against the page's own data rather than copied.
+S = json.load(open(os.path.join(ROOT, 'web', 'data', 'story.json')))
+keys = list(S['pedv'])
+people = [S['ped'][int(k)] for k in keys]          # people per hour at each count site
+for j, name in enumerate(['vibr', 'sub']):          # pedv[k] = [vibr_idx, sub_n]
+    r = spearmanr([S['pedv'][k][j] for k in keys], people)
+    poc[f'{name}_rho'] = round(float(r.statistic), 3)
+    poc[f'{name}_p'] = round(float(r.pvalue), 4)
+poc['ped_min'], poc['ped_max'] = min(people), max(people)
+
 json.dump(poc, open(os.path.join(ROOT, 'web', 'data', 'poc.json'), 'w'), indent=1)
 print(json.dumps(poc, indent=1))

@@ -16,5 +16,17 @@
  "crime_quarantined": 4,
  "width_coverage": 0.8901,
  "sidewalk_coverage": 0.8913,
- "seats_linked": "1191 of 1194 Manhattan seats linked to the OSM pedestrian network (\u2264100 m snap)."
+ "seats_linked": "1191 of 1194 Manhattan seats linked to the OSM pedestrian network (\u2264100 m snap).",
+ "ped_note": "36 segments carry one of 36 Manhattan DOT count locations (snapped \u2264 30 m). Rate = period total \u00f7 hours (weekday 7\u20139 AM, 4\u20137 PM; Saturday 12\u20132 PM), median of valid periods in the 4 most recent rounds (Oct 2024 \u2013 May 2026). Validation evidence only \u2014 never part of a street score.",
+ "ped_sites": 36,
+ "ped_snap_m": 30,
+ "sub_radius_m": 400,
+ "sub_entrances": 840,
+ "vibr_radius_m": 150,
+ "vibr_rho": -0.022,
+ "vibr_p": 0.8969,
+ "sub_rho": 0.447,
+ "sub_p": 0.0063,
+ "ped_min": 341,
+ "ped_max": 5464
 }

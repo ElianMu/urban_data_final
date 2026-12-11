@@ -286,40 +286,30 @@ const ALL = [
     legend: ramp, lay: b => L.map(b) }
 ];
 
-/* ---------- presentation mode (ym3178_presentation.html): STROLLANE proof of concept, 9 slides, ~3 minutes ---------- */
+/* ---------- presentation mode (ym3178_presentation.html): can city data reflect real walking? 6 slides, ~3 minutes ---------- */
 const DECK = document.body.dataset.mode === 'deck';
 const K = v => v.toLocaleString('en-US');
-const TRANSIT = 11, NATURE = 1;
+const TRANSIT = 11;
 const SLIDES = [
-  { i: 0, sec: 'Question', title: 'Strollane', kicker: 'Proof of concept · Manhattan · Yizhang Mu (ym3178) · PLA6619',
-    num: () => K(N),
-    txt: () => `<p>STROLLANE recommends walking routes by what you care about. This project builds its data layer for Manhattan.</p><p><b>Question:</b> can NYC open data describe the walking experience of every street?</p><p><b>Hypothesis:</b> it can describe what is on a street, not yet how a street feels.</p>`,
-    notes: () => `STROLLANE is my capstone: an app that recommends walking routes by what you care about, like trees, culture or quiet. For this class I built its data layer, as a proof of concept for Manhattan. My question: can New York's open data describe the walking experience of every street? My hypothesis: it can describe what is on a street, not yet how a street feels.` },
-  { i: 1, dim: TRANSIT, sec: 'Extract', title: 'Extract', kicker: 'Step 1 · Data extraction',
-    num: () => `${H1.n_sources_loaded} datasets`,
-    txt: () => `<p>Street centrelines, tree points, landmark lots, 311 noise, crashes, crime reports, sidewalks, seating, curb ramps, waterfront, subway entrances and OpenStreetMap, joined to ${K(P.segments)} street segments in metres.</p>`,
-    notes: () => `Step one, extraction. I pulled ${H1.n_sources_loaded} public datasets: street centrelines, tree points, landmark lots, 311 complaints, crashes, sidewalks, seating, subway entrances and OpenStreetMap. Each one is joined to ${K(P.segments)} Manhattan street segments.` },
-  { i: 0, sec: 'Clean', title: 'Clean', kicker: 'Step 2 · Data cleaning', num: () => 'Missing ≠ 0',
-    txt: () => `<p><b>Trees:</b> "full" inventory records include ${K(P.trees_dead)} dead and ${K(P.trees_unknown)} unknown trees.</p><p><b>Police complaints:</b> dates reach back to the year ${P.crime_min_source_date.slice(0, 4)}; ${K(P.crime_rejected)} rows rejected, ${P.crime_quarantined} reports filed before the incident quarantined.</p><p><b>Missing stays missing:</b> ${pct(1 - P.width_coverage)} of streets have no roadway width. They are scored on what exists, never as zero.</p>`,
-    notes: () => `Step two, cleaning, which took most of the time. The tree inventory's full records include ${K(P.trees_dead)} dead and ${K(P.trees_unknown)} unknown trees. Police complaint dates reach back to the year ${P.crime_min_source_date.slice(0, 4)}; I rejected ${K(P.crime_rejected)} rows and quarantined ${P.crime_quarantined} reports filed before the incident. And missing stays missing: ${pct(1 - P.width_coverage)} of streets have no recorded width, so they are scored on what exists, never as zero.` },
-  { i: 1, dim: NATURE, sec: 'Analyse', title: 'Score', kicker: 'Step 3 · Data analysis', num: () => `${P.indicators_computed} → ${DIMS.length}`,
-    txt: () => `<p>${P.indicators_computed} indicators, such as tree density and walking-network distance to seats, water and subway, become 0–100 percentiles, then ${DIMS.length} walking qualities.</p><p>Landmarks: designated individual landmark lots only. Network distances are computed once on the OSM walking graph, so routing never searches the whole city.</p>`,
-    notes: () => `Step three, analysis. ${P.indicators_computed} indicators, like tree density, walking-network distance to seats, water and subway, and complaint intensity, become percentiles, then ${DIMS.length} walking qualities. Landmarks mean designated individual landmarks only. Network distances are computed once on the walking graph, so routing never searches the whole city.` },
-  { i: 12, sec: 'Test', title: 'Test', kicker: 'Step 4 · Does it match experience?',
-    txt: () => `<p>The only ground truth for footfall: ${H3.ped_truth.n} DOT pedestrian hand-count sites.</p>`,
-    notes: () => `Step four: does it match experience? The only ground truth is ${H3.ped_truth.n} pedestrian hand counts by the Department of Transportation.` },
-  { i: 13, sec: 'Test', title: 'Test', kicker: 'Step 4 · Vibrancy vs people counted',
-    txt: () => `<p>Vibrancy, built from mapped shops and venues, does not track how many people actually walk there.</p>`,
-    notes: () => `My vibrancy score, built from mapped shops and venues, does not track how many people actually walk there.` },
-  { i: 14, sec: 'Test', title: 'Test', kicker: 'Step 4 · Subway entrances vs people counted',
-    txt: () => `<p>Subway entrances, physical infrastructure, do (p = ${H3.ped_truth.sub_n_p.toFixed(3)}).</p>`,
-    notes: () => `Subway entrances do. The data describes what is physically there better than how lively a street feels.` },
-  { i: 15, sec: 'Test', title: 'Gaps', kicker: 'Step 4 · Tree granularity',
-    txt: () => `<p>${H3.park.zero} of ${H3.park.n} park streets record no trees: the inventory counts street trees, not park woodland, and the ${P.indicators_unavailable.length === 2 ? 'canopy and impervious-surface raster was' : 'land-cover raster was'} not acquired.</p>`,
-    notes: () => `There are gaps too. ${H3.park.zero} of ${H3.park.n} park streets record no trees, because the inventory counts street trees, not park woodland, and the canopy data was never acquired.` },
-  { i: 16, dim: TRANSIT, sec: 'Answer', title: 'Partly', kicker: 'Answer · limits · next steps', num: null,
-    txt: () => `<p><b>Can describe</b> what is on a street: transit, trees, seats, water. <b>Cannot yet</b> describe how it feels: vibrancy, safety and quiet come from listings and complaints.</p><p><b>So</b> the app shows "no data", not zero, and marks measured scores. <b>Next:</b> user ratings, more pedestrian counts, canopy data, then Brooklyn and Queens.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · elianmu.github.io/urban_data_final</p>`,
-    notes: () => `So, partly. Open data can describe what is on a street: transit, trees, seats, water. It cannot yet describe how a street feels, because vibrancy, safety and quiet come from listings and complaints. So the app shows no data instead of zero, and marks which scores are measured. Next, in the capstone, I will add user ratings, more pedestrian counts and canopy data, then extend to Brooklyn and Queens. Thank you.` }
+  { i: 1, dim: TRANSIT, sec: 'Context', title: 'Strollane', kicker: 'Proof of concept · Manhattan · Yizhang Mu (ym3178) · PLA6619',
+    num: () => K(P.segments),
+    txt: () => `<p>STROLLANE recommends walking routes by scoring every Manhattan street from NYC open data. Here: transit access on ${K(P.segments)} street segments.</p><p>Before an app trusts those scores, they need checking against what people actually do.</p>`,
+    notes: () => `STROLLANE is my capstone: an app that recommends walking routes. It scores every street in Manhattan, all ${K(P.segments)} segments, using New York City open data. This map is one of those scores, transit access. But before an app relies on scores like this, I need to know whether city data matches what really happens on the street. This class is the proof of concept for that.` },
+  { i: 0, sec: 'Question', title: 'Question', kicker: 'Research question and hypotheses', num: null,
+    txt: () => `<p><b>Question:</b> can NYC city data reflect how people really walk on a street?</p><p><b>Hypothesis:</b> partly. Data on what is <b>built</b> can; data on what is <b>listed</b> cannot.</p><p><b>H1</b> Subway entrances (built) track how many people walk there.<br><b>H2</b> Mapped shops and venues (listed) do not.</p>`,
+    notes: () => `My question: can New York City data reflect how people really walk on a street? My hypothesis is: partly. Data about what is physically built can; data about what is only listed cannot. So I test two things. H1: subway entrances, which are built, track how many people walk on a street. H2: mapped shops and venues, which are listed, do not.` },
+  { i: 12, sec: 'Data', title: 'Data', kicker: 'Extraction and cleaning', num: () => `${P.ped_sites} sites`,
+    txt: () => `<p><b>Truth:</b> NYC DOT pedestrian hand counts at ${P.ped_sites} Manhattan sites, snapped to the street within ${P.ped_snap_m} m. People per hour = count ÷ hours, median of the 4 latest rounds (Oct 2024 – May 2026). Never used in any score.</p><p><b>H1 data:</b> ${K(P.sub_entrances)} MTA subway entrances that allow entry, counted within ${P.sub_radius_m} m.<br><b>H2 data:</b> OpenStreetMap places within ${P.vibr_radius_m} m, number × variety.</p>`,
+    notes: () => `The real-world side is the Department of Transportation's pedestrian hand counts at ${P.ped_sites} Manhattan sites. I snapped each site to its street, turned counts into people per hour, and took the median of the four latest rounds. These counts are never used in any score, so the test is fair. For H1, I counted the ${K(P.sub_entrances)} subway entrances that allow entry within ${P.sub_radius_m} metres. For H2, mapped places within ${P.vibr_radius_m} metres.` },
+  { i: 14, sec: 'H1 · Built', title: 'H1', kicker: 'H1 · Subway entrances vs people counted', num: () => 'ρ ' + sgn(P.sub_rho),
+    txt: () => `<p>Streets with more subway entrances nearby have more people walking (Spearman ρ ${sgn(P.sub_rho)}, p = ${P.sub_p.toFixed(3)}, n = ${P.ped_sites}).</p><p><b>H1 supported.</b></p>`,
+    notes: () => `H1. Each dot is a count site. Across, the number of subway entrances nearby; up, people per hour. The dots rise together: the correlation is plus ${P.sub_rho.toFixed(2)}, and p is ${P.sub_p.toFixed(3)}, so it is unlikely to be chance. Data on what is built does track real walking. H1 is supported.` },
+  { i: 13, sec: 'H2 · Listed', title: 'H2', kicker: 'H2 · Mapped places vs people counted', num: () => 'ρ ' + sgn(P.vibr_rho),
+    txt: () => `<p>Streets with more mapped shops and venues do not have more people walking (ρ ${sgn(P.vibr_rho)}, p = ${P.vibr_p.toFixed(2)}).</p><p><b>H2 supported:</b> listings show where places are recorded, not where people walk.</p>`,
+    notes: () => `H2. Same sites, but across is now the number and variety of mapped places. There is no pattern: the correlation is about zero, minus ${Math.abs(P.vibr_rho).toFixed(2)}. Where shops are listed does not tell us where people walk. H2 is supported.` },
+  { i: 16, dim: TRANSIT, sec: 'Answer', title: 'Partly', kicker: 'Conclusion · limitations · next steps', num: null,
+    txt: () => `<p><b>Partly.</b> Built-environment data reflects real walking; listings do not. STROLLANE should lean on built data and flag listing-based scores as unverified.</p><p><b>Limits:</b> only ${P.ped_sites} sites, mostly busy streets; counts measure how many walk, not how it feels; other qualities (trees, quiet, safety) have no ground truth yet.</p><p><b>Next:</b> user ratings in the app, then Brooklyn and Queens.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · elianmu.github.io/urban_data_final</p>`,
+    notes: () => `So, can city data reflect real walking? Partly. Data on what is built, like subway entrances, does. Listings of shops and venues do not. For STROLLANE, that means leaning on built data and marking listing-based scores as not yet verified. The limits: only ${P.ped_sites} count sites, mostly on busy streets; a count measures how many people walk, not how it feels; and the other qualities, like trees, quiet and safety, have no real-world data to test yet. Next, I will collect ratings from app users to test them, and then extend to Brooklyn and Queens. Thank you.` }
 ];
 let STEPS = DECK ? SLIDES.map(d => ({ ...ALL[d.i], ...d, chips: false, legend: d.legend || ALL[d.i].legend,
   num: d.num !== undefined ? d.num : ALL[d.i].num, dim: d.dim !== undefined ? d.dim : ALL[d.i].dim })) : ALL;
