@@ -10,7 +10,7 @@ STROLLANE, my capstone, uses NYC open data to score the walking experience of ev
 
 A score is only useful if it matches what people really do. Of the twelve qualities, two have observed behaviour in open data to compare against, so the project tests those two, each against its own truth:
 
-**Research question.** Can city data measure the walking experience? Specifically: (1) can subway entrance data measure *transit convenience*, and (2) can mapped shops and venues measure *street vibrancy*?
+**Research question.** Can city data measure the walking experience? Specifically: (1) to what extent does subway entrance data reflect *transit convenience*, and (2) to what extent do mapped shops and venues reflect *street vibrancy*?
 
 **Hypotheses.** Both can, and each is checked against its own observed data:
 
@@ -66,7 +66,7 @@ Each score was ranked against its truth with **Spearman's ρ**: ranks suit skewe
 
 ## 5. Results and use
 
-The answer is **partly**. Transit: yes, subway entrance data measures transit convenience (H1 supported). Vibrancy: no, shop and venue listings show where places are recorded, not where people walk (H2 not supported). For STROLLANE, the Transit score can be trusted and the Vibrancy score should be flagged as unverified, with Urban Vibrancy rebuilt from activity data and tested on new count rounds.
+The answer is **partly**. Transit: yes, subway entrance data partly reflects transit convenience (H1 supported). Vibrancy: no, shop and venue listings show where places are recorded, not where people walk (H2 not supported). For STROLLANE, the Transit score can be trusted and the Vibrancy score should be flagged as unverified, with Urban Vibrancy rebuilt from activity data and tested on new count rounds.
 
 **Response to the proposal feedback.** As suggested, I narrowed the project to a proof of concept: Manhattan, and the two qualities with observed truth in open data. The questions on landmark types, tree granularity and network analysis concern the full app and are left to the capstone. In brief, its pipeline uses designated LPC individual landmark lots only, street trees from the Forestry inventory, and walking distances computed once on the OpenStreetMap walking graph. The interactive element is the website: hovering a station or count site shows its name and observed value.
 
