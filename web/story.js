@@ -15,6 +15,7 @@ const GREY = rgb('#8a8a8a'), DIMG = rgb('#3a3a3a'), WHITE = [255, 255, 255], PK 
 let S, H1, H2, H3, P, H4, N, DIMS;
 let dim = 2;                          // selected quality (index into DIMS); Culture to start
 let step = 0, W = 0, Hh = 0, DPR = 1;
+const STATIC = /[?&]static=1/.test(location.search);   // final frame only, for exporting slide images
 const cv = $('dots'), ctx = cv.getContext('2d'), svg = d3.select('#ov');
 
 /* ---------- per-dot state ---------- */
@@ -24,7 +25,7 @@ let anim = null;
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-Promise.all(['story', 'h1', 'h2', 'h3', 'poc', 'h4'].map(n => fetch(`web/data/${n}.json?v=18`).then(r => r.json())))
+Promise.all(['story', 'h1', 'h2', 'h3', 'poc', 'h4'].map(n => fetch(`web/data/${n}.json?v=22`).then(r => r.json())))
   .then(([s, a, b, c, d, e]) => { S = s; H1 = a; H2 = b; H3 = c; P = d; H4 = e; init(); });
 
 /* ---------- derived data ---------- */
@@ -200,8 +201,19 @@ const OV = {
       .attr('class', d => 'tk ' + d.cls).transition(T()).style('opacity', 1).call(pos);
     axisText(g, 'axl', opt.axis ? [{ k: 'a', t: opt.axis }] : [], s => s.attr('x', b.x1 - 52).attr('y', L.top - 12).attr('text-anchor', 'end').attr('class', 'axl cap'));
   },
+  answer(b, L) {
+    OV.bars(b, L, { axis: 'Spearman ρ: score vs real behaviour' });
+    const g = family('bars');
+    const ci = L.geo.filter(r => r.ci).map(r => ({ k: r.key, x0: L.x(r.ci[0]), x1: L.x(r.ci[1]), y: r.yc }));
+    g.selectAll('line.ci').data(ci, d => d.k).join(e => e.append('line').attr('class', 'ci').attr('x1', d => (d.x0 + d.x1) / 2).attr('x2', d => (d.x0 + d.x1) / 2).attr('y1', d => d.y).attr('y2', d => d.y))
+      .transition(T()).delay(STATIC ? 0 : 900).duration(STATIC ? 0 : 900).attr('x1', d => d.x0).attr('x2', d => d.x1);
+    axisText(g, 'rho', L.geo.filter(r => r.ci).map(r => ({ k: r.key, t: 'ρ ' + sgn(r.v), r })),
+      s => s.attr('x', d => L.x(d.r.ci[1]) + 12).attr('y', d => d.r.yc + 6).attr('class', d => 'rho' + (d.r.hi ? ' hi' : '')));
+    axisText(g, 'cil', [{ k: 'c', t: 'line = 95% interval' }], s => s.attr('x', b.x1 - 52).attr('y', L.top + L.rh * L.geo.length + 18).attr('text-anchor', 'end').attr('class', 'cil cap'));
+  },
   sta(b, L) {
     const g = family('sta');
+    trend(g, H4.sta.map(s => [L.x(s[1]), L.y(s[2]), s[1], s[2]]));
     axisText(g, 'yt', [10000, 100000, 1000000].map(v => ({ k: v, t: v >= 1e6 ? '1M' : v / 1000 + 'k', v })),
       s => s.attr('x', b.x0 + 54).attr('y', d => L.y(d.v) + 4).attr('text-anchor', 'end').attr('class', 'yt cap'));
     axisText(g, 'xt', [70, 80, 90, 100].map(v => ({ k: v, t: v, v })),
@@ -212,6 +224,7 @@ const OV = {
   },
   ped(b, L) {
     const g = family('ped');
+    if (L.j === 'score') trend(g, pedIdx.map(i => [L.x(S.d[VIBRANCY][i]), L.y(S.ped[i]), S.d[VIBRANCY][i], S.ped[i]]));
     axisText(g, 'yt', [300, 1000, 3000].map(v => ({ k: v, t: v.toLocaleString(), v })),
       s => s.attr('x', b.x0 + 44).attr('y', d => L.y(d.v) + 4).attr('text-anchor', 'end').attr('class', 'yt cap'));
     axisText(g, 'xt', L.x.ticks(5).map(v => ({ k: L.j + ':' + v, t: v, v })),
@@ -221,6 +234,18 @@ const OV = {
         .attr('text-anchor', d => d.k === 'y' ? 'start' : 'end').attr('class', 'ttl cap'));
   }
 };
+
+/* a trend line (median of each fifth of the points, left to right) that draws itself after the dots land */
+function trend(g, pts) {
+  const srt = pts.slice().sort((a, b) => a[2] - b[2]), k = 5, line = [];
+  for (let j = 0; j < k; j++) { const c = srt.slice(Math.floor(j * srt.length / k), Math.floor((j + 1) * srt.length / k));
+    line.push([d3.median(c, p => p[0]), d3.median(c, p => p[1])]); }
+  const path = g.selectAll('path.trend').data([line]).join('path').attr('class', 'trend').attr('d', d3.line().curve(d3.curveMonotoneX));
+  const len = path.node().getTotalLength();
+  if (STATIC) return;
+  path.interrupt().attr('stroke-dasharray', len + ' ' + len).attr('stroke-dashoffset', len)
+    .transition().delay(1500).duration(1200).ease(d3.easeCubicInOut).attr('stroke-dashoffset', 0);
+}
 
 /* ---------- steps ---------- */
 const sig = r => r.q < 0.05;
@@ -319,25 +344,29 @@ const K = v => v.toLocaleString('en-US');
 const TRANSIT = 11, VIBRANCY = 5;   // indices into DIMS (h1.json): Transit Connectivity, Urban Vibrancy
 const pp = r => r.p_perm === 0 ? 'p < 0.0001' : 'p = ' + r.p_perm.toFixed(2);
 const ci = r => `95% CI ${sgn(r.ci95[0])} to ${sgn(r.ci95[1])}`;
-const say = h => h.replace(/<p class="src">[\s\S]*?<\/p>/g, '').replace(/<br>/g, ' ').replace(/<\/p><p>/g, '\n\n').replace(/<[^>]+>/g, '');   // speaker notes = the slide text, minus the small print
+const say = h => h.replace(/<p class="src">[\s\S]*?<\/p>/g, '').replace(/<span>(\d)<\/span>/g, '$1. ').replace(/<br>/g, ' ').replace(/<\/p><p>/g, '\n\n').replace(/<[^>]+>/g, '');   // speaker notes = the slide text, minus the small print
 const SLIDES = [
   { i: 1, dim: TRANSIT, sec: 'Context', title: 'Strollane', kicker: 'Proof of concept · Manhattan · Yizhang Mu (ym3178) · PLA6619',
     num: () => K(P.segments),
-    txt: () => `<p>STROLLANE is my capstone: an app that recommends walking routes. It uses New York City open data to score the walking experience of every Manhattan street, all ${K(P.segments)} segments, on twelve qualities.</p><p>This map is one of them, <b>Transit Connectivity</b>: the brighter the street, the better connected.</p><p>But can city data really measure the walking experience? This proof of concept checks two of the twelve scores against what people really do.</p>` },
+    txt: () => `<p>STROLLANE is my capstone: an app that recommends walking routes. It scores the walking experience of every Manhattan street, ${K(P.segments)} segments, on twelve qualities from New York City open data.</p><p>This map is one of them, <b>Transit Connectivity</b>.</p><p class="key">But can city data really measure the walking experience? I check two of the twelve scores against real data.</p>` },
   { i: 1, dim: VIBRANCY, sec: 'Question', title: 'Question', kicker: 'Research question and hypotheses', num: null,
-    txt: () => `<p><b>My question:</b> can city data measure the walking experience? I look at two parts of it.</p><p>1. Can <b>subway entrance</b> data measure <b>transit convenience</b>?<br>2. Can <b>mapped shops and venues</b> measure <b>street vibrancy</b>?</p><p><b>My hypotheses: both can.</b><br><b>H1:</b> streets with a high Transit score sit by stations people really use more.<br><b>H2:</b> streets with a high Vibrancy score, this map, have more people walking.</p><p>I check each score against its own real-world data.</p>` },
+    txt: () => `<p><b>My question:</b> can city data measure the walking experience? Two parts:</p><p class="q"><span>1</span>Can <b>subway entrance</b> data measure <b>transit convenience</b>?</p><p class="q"><span>2</span>Can <b>mapped shops and venues</b> measure <b>street vibrancy</b>?</p><p class="key"><b>My hypotheses: both can.</b><br><b>H1:</b> streets with a high Transit score sit by busier stations.<br><b>H2:</b> streets with a high Vibrancy score, this map, have more people walking.</p>` },
   { i: 12, sec: 'Data', title: 'Data', kicker: 'Extraction and cleaning · two observed truths', num: () => `${H4.stations} · ${H4.sites}`,
-    txt: () => `<p><b>For transit,</b> I use MTA subway ridership: how many people entered each of the ${H4.stations} Manhattan stations in one week of October 2025. I link each station to the streets within 400 metres of its entrances.</p><p><b>For vibrancy,</b> I use the Department of Transportation's hand counts at ${P.ped_sites} sites, turned into people per hour.</p><p>Neither dataset is used to build any score, so the test is fair.</p><p class="src">MTA Subway Hourly Ridership, 6–12 Oct 2025: ${K(d3.sum(H4.sta, s => s[2]))} entries · entry-allowed entrances only · DOT counts snapped within ${P.ped_snap_m} m, median of 4 rounds (Oct 2024 – May 2026)</p>`,
+    txt: () => `<p><b>For transit:</b> MTA subway ridership, people entering each of ${H4.stations} Manhattan stations in one week of October 2025, linked to the streets within 400 metres.</p><p><b>For vibrancy:</b> Department of Transportation hand counts at ${P.ped_sites} sites, in people per hour.</p><p class="key">Neither dataset is used in any score, so the test is fair.</p><p class="src">MTA Subway Hourly Ridership, 6–12 Oct 2025: ${K(d3.sum(H4.sta, s => s[2]))} entries · entry-allowed entrances only · DOT counts snapped within ${P.ped_snap_m} m, median of 4 rounds (Oct 2024 – May 2026)</p>`,
     legend: () => '<span><i></i>Subway station (size = entries)</span><span><i class="w"></i>DOT count site</span>',
     lay: b => L.truth(b), ov: OV.none },
   { i: 14, sec: 'H1 · Transit', title: 'H1', kicker: 'H1 · Transit score vs real subway use', num: () => 'ρ ' + sgn(H4.H1.rho),
-    txt: () => `<p>Each dot is a subway station. Across: the Transit score of the streets around it. Up: how many people entered in one week.</p><p>The dots rise together: the correlation is ${sgn(H4.H1.rho)}, and none of 10,000 random shuffles came this high. A second week, in May, gives the same answer, ${sgn(H4.H1_may.rho)}.</p><p><b>H1 is supported:</b> subway entrance data does measure transit convenience.</p><p class="src">Spearman ρ ${sgn(H4.H1.rho)}, ${ci(H4.H1)}, ${pp(H4.H1)}, n = ${H4.H1.n} stations · hover a dot for the station</p>`,
+    txt: () => `<p>Each dot is a station. Across: the Transit score of its streets. Up: riders in one week.</p><p>The dots rise together: correlation ${sgn(H4.H1.rho)}, and none of 10,000 random shuffles came this high. A second week gives ${sgn(H4.H1_may.rho)}.</p><p class="key"><b>H1 is supported:</b> subway entrance data measures transit convenience.</p><p class="src">Spearman ρ ${sgn(H4.H1.rho)}, ${ci(H4.H1)}, ${pp(H4.H1)}, n = ${H4.H1.n} stations · hover a dot for the station</p>`,
     legend: null, lay: b => L.sta(b), ov: (b, l) => OV.sta(b, l) },
   { i: 13, sec: 'H2 · Vibrancy', title: 'H2', kicker: 'H2 · Vibrancy score vs people counted', num: () => 'ρ ' + sgn(H4.H2.rho),
-    txt: () => `<p>Each dot is a count site. Across: the Vibrancy score. Up: people per hour.</p><p>There is no pattern: the correlation is about zero, ${sgn(H4.H2.rho)}. Where shops are listed does not tell us where people walk.</p><p><b>H2 is not supported:</b> mapped shops and venues do not measure street vibrancy.</p><p class="src">Spearman ρ ${sgn(H4.H2.rho)}, ${ci(H4.H2)}, ${pp(H4.H2)}, n = ${H4.H2.n} sites · hover a dot for the street</p>`,
+    txt: () => `<p>Each dot is a count site. Across: the Vibrancy score. Up: people per hour.</p><p>No pattern: the correlation is ${sgn(H4.H2.rho)}. Where shops are listed does not show where people walk.</p><p class="key no"><b>H2 is not supported:</b> mapped shops and venues do not measure street vibrancy.</p><p class="src">Spearman ρ ${sgn(H4.H2.rho)}, ${ci(H4.H2)}, ${pp(H4.H2)}, n = ${H4.H2.n} sites · hover a dot for the street</p>`,
     legend: null, lay: b => L.vscore(b), ov: (b, l) => OV.ped(b, l) },
-  { i: 0, sec: 'Answer', title: 'Partly', kicker: 'Conclusion · limitations · next steps', num: null,
-    txt: () => `<p>So, can city data measure the walking experience? <b>Partly.</b> Transit: yes. Vibrancy: no. STROLLANE can trust its Transit score, and should flag Vibrancy as unverified.</p><p><b>Limits:</b> this measures behaviour, not feelings; ridership also reflects demand; one week and ${P.ped_sites} busy-street sites; ten qualities are not tested yet.</p><p><b>Next:</b> rebuild Vibrancy from activity data, test other qualities with tree canopy, noise sensors and user ratings, then Brooklyn and Queens. Thank you.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · elianmu.github.io/urban_data_final</p>` }
+  { i: 0, sec: 'Answer', title: 'Partly', kicker: 'Conclusion · limitations · next steps', num: null, legend: null,
+    lay: b => L.bars(b, [
+      { key: 'h1', label: 'H1 · Transit', v: H4.H1.rho, vt: '', col: PK, ci: H4.H1.ci95, hi: true },
+      { key: 'h2', label: 'H2 · Vibrancy', v: H4.H2.rho, vt: '', col: GREY, ci: H4.H2.ci95 }], [-0.5, 0.75]),
+    ov: (b, l) => OV.answer(b, l),
+    txt: () => `<p class="key">So, can city data measure the walking experience? <b>Partly.</b> Transit: yes. Vibrancy: no. STROLLANE can trust its Transit score and should flag Vibrancy as unverified.</p><p><b>Limits:</b> behaviour, not feelings; one week; ${P.ped_sites} busy-street sites; ten qualities untested.</p><p><b>Next:</b> rebuild Vibrancy from activity data, test other qualities with tree canopy, noise and user ratings, then Brooklyn and Queens. Thank you.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · elianmu.github.io/urban_data_final</p>` }
 ].map(d => ({ ...d, notes: () => say(d.txt()) }));
 let STEPS = SLIDES.map(d => ({ ...ALL[d.i], ...d, chips: false, legend: d.legend || ALL[d.i].legend,
   num: d.num !== undefined ? d.num : ALL[d.i].num, dim: d.dim !== undefined ? d.dim : ALL[d.i].dim }));  // both pages tell the proof-of-concept story
@@ -395,7 +424,7 @@ function go(i) {
 function render(soft) {
   const s = STEPS[step];
   $('title').innerHTML = s.title; $('kicker').textContent = s.kicker;
-  $('num').textContent = s.num ? s.num() : ''; $('txt').innerHTML = s.txt(); $('legend').innerHTML = s.legend ? s.legend() : '';
+  countUp($('num'), s.num ? s.num() : ''); $('txt').innerHTML = s.txt(); $('legend').innerHTML = s.legend ? s.legend() : '';
   if (DECK) $('notes').textContent = s.notes ? s.notes() : '';
   const ch = $('chips'); ch.hidden = !s.chips;
   ch.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.k === dim));
@@ -409,8 +438,24 @@ function render(soft) {
   tipOff();
 }
 
+/* ---------- big number counts up from zero ---------- */
+function countUp(el, target) {
+  d3.select(el).interrupt();
+  if (STATIC) { el.textContent = target; return; }
+  const parts = target.split(/([+−-]?\d[\d,]*(?:\.\d+)?)/);
+  if (parts.length < 2) { el.textContent = target; return; }
+  const fmt = parts.map(t => { const m = /^([+−-]?)(\d[\d,]*)(?:\.(\d+))?$/.exec(t);
+    return m ? { sign: m[1] === '-' || m[1] === '−' ? -1 : 1, plus: m[1] === '+', v: +m[2].replace(/,/g, '') + (m[3] ? +('0.' + m[3]) : 0), d: m[3] ? m[3].length : 0, comma: m[2].includes(',') } : null; });
+  d3.select(el).transition().delay(250).duration(1300).ease(d3.easeCubicOut).tween('n', () => t => {
+    el.textContent = parts.map((p, j) => { const f = fmt[j]; if (!f) return p;
+      const v = f.v * t, txt = f.comma ? Math.round(v).toLocaleString('en-US') : v.toFixed(f.d);
+      return (f.sign < 0 ? '−' : f.plus ? '+' : '') + txt; }).join('');
+  }).on('end', () => { el.textContent = target; });
+}
+
 /* ---------- animation ---------- */
 function start(soft) {
+  if (STATIC) { cx.set(tx); cy.set(ty); cc.set(tc); cs.set(ts); draw(); return; }
   sx.set(cx); sy.set(cy); sc.set(cc); ss.set(cs);
   // stagger: a sweep from left to right of the target, plus a little noise
   const ext = d3.extent(tx);

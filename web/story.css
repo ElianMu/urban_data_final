@@ -104,3 +104,26 @@ h1{margin:0;font-weight:400;text-transform:uppercase;font-size:clamp(40px,6.2vw,
 .notes-on .txtbtn{background:var(--fg);color:#000}
 #timer{font-variant-numeric:tabular-nums;cursor:pointer;min-width:42px;text-align:right}
 #timer.run{color:var(--pink)}
+
+/* ---------- presentation mode: readable at the back of a room ---------- */
+.deck #head{width:min(40vw,540px)}
+.deck .kicker{font-size:12px;color:#a6a6a6;margin-bottom:12px}
+.deck #cap{width:min(40vw,540px);bottom:34px}
+.deck .num{font-size:clamp(52px,6vw,96px);margin-bottom:16px}
+.deck .txt{font-size:clamp(17px,1.45vw,21px);line-height:1.45;color:#cfcfcf}
+.deck .txt p{margin:0 0 .6em}
+.deck .txt .key{margin:.9em 0 .8em;padding:.45em .7em .45em .85em;border-left:3px solid var(--pink);background:rgba(255,79,139,.09);color:var(--fg)}
+.deck .txt .key.no{border-left-color:#8a8a8a;background:rgba(255,255,255,.06)}
+.deck .txt .q{position:relative;padding-left:2.1em;margin:0 0 .45em}
+.deck .txt .q span{position:absolute;left:0;top:.15em;width:1.5em;height:1.5em;line-height:1.45em;text-align:center;border:1px solid var(--pink);color:var(--pink);font-size:.8em;border-radius:50%}
+.deck .txt .src{font-size:12px;margin-top:.9em}
+.deck .legend{font-size:11px}
+.deck #ov text{font-size:13px}
+.deck #ov .cap{font-size:11px}
+.deck #ov .ttl{fill:#c2c2c2}
+.deck #bar{font-size:11px}
+#ov path.trend{fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;opacity:.9}
+#ov line.ci{stroke:#fff;stroke-width:2}
+#ov text.rho{fill:var(--fg);font-size:20px;letter-spacing:0}
+#ov text.rho.hi{fill:var(--pink)}
+.deck #ov .lab{font-size:15px}
