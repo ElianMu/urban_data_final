@@ -128,3 +128,9 @@ h1{margin:0;font-weight:400;text-transform:uppercase;font-size:clamp(40px,6.2vw,
 #ov text.rho.hi{fill:var(--pink)}
 .deck #ov .lab{font-size:15px}
 .static #stage{width:1280px;height:720px;bottom:auto;right:auto}
+#notes{white-space:pre-line}
+#ov text.pt{fill:#bdbdbd}
+#ov text.prho{fill:#d8d8d8;font-size:34px;letter-spacing:-.01em}
+#ov text.prho.hi,#ov text.pv.hi{fill:var(--pink)}
+#ov text.pv{fill:#8a8a8a}
+#ov line.base{stroke:#2e2e2e}

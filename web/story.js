@@ -30,7 +30,7 @@ let anim = null;
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-Promise.all(['story', 'h1', 'h2', 'h3', 'poc', 'h4'].map(n => fetch(`web/data/${n}.json?v=22`).then(r => r.json())))
+Promise.all(['story', 'h1', 'h2', 'h3', 'poc', 'h4'].map(n => fetch(`web/data/${n}.json?v=24`).then(r => r.json())))
   .then(([s, a, b, c, d, e]) => { S = s; H1 = a; H2 = b; H3 = c; P = d; H4 = e; init(); });
 
 /* ---------- derived data ---------- */
@@ -138,6 +138,16 @@ const L = {
     H4.sta.forEach(s => put(s[0], x(s[1]), y(s[2]), PK, .95, 8));
     return { x, y };
   },
+  both(b) {   // the last two charts, side by side: every station and count site keeps its own dot
+    const gap = 70, h = (b.y1 - b.y0 - gap) / 2, x0 = b.x0 + 54, x1 = b.x1 - 170;
+    const P1 = { y0: b.y0 + 18, y1: b.y0 + h }, P2 = { y0: b.y0 + h + gap + 18, y1: b.y1 - 20 };
+    const x1s = d3.scaleLinear([70, 100], [x0, x1]), y1s = d3.scaleLog([8000, 1200000], [P1.y1, P1.y0]);
+    const x2s = d3.scaleLinear([d3.min(pedIdx, i => S.d[VIBRANCY][i]), 100], [x0, x1]).nice(), y2s = d3.scaleLog([200, 8000], [P2.y1, P2.y0]);
+    for (let i = 0; i < N; i++) hold(i);
+    H4.sta.forEach(s => put(s[0], x1s(s[1]), y1s(s[2]), PK, .9, 5.5));
+    pedIdx.forEach(i => put(i, x2s(S.d[VIBRANCY][i]), y2s(S.ped[i]), [190, 190, 190], .95, 5.5));
+    return { P1, P2, x1s, y1s, x2s, y2s, x0, x1 };
+  },
   vscore(b) {
     const x = d3.scaleLinear([d3.min(pedIdx, i => S.d[VIBRANCY][i]), 100], [b.x0 + 54, b.x1 - 16]).nice(), y = d3.scaleLog([200, 8000], [b.y1 - 32, b.y0 + 12]);
     for (let i = 0; i < N; i++) hold(i);
@@ -206,6 +216,21 @@ const OV = {
       .attr('class', d => 'tk ' + d.cls).transition(T()).style('opacity', 1).call(pos);
     axisText(g, 'axl', opt.axis ? [{ k: 'a', t: opt.axis }] : [], s => s.attr('x', b.x1 - 52).attr('y', L.top - 12).attr('text-anchor', 'end').attr('class', 'axl cap'));
   },
+  both(b, L) {
+    const g = family('both');
+    trend(g, H4.sta.map(s => [L.x1s(s[1]), L.y1s(s[2]), s[1], s[2]]), 't1');
+    trend(g, pedIdx.map(i => [L.x2s(S.d[VIBRANCY][i]), L.y2s(S.ped[i]), S.d[VIBRANCY][i], S.ped[i]]), 't2');
+    const rows = [
+      { k: 'h1', P: L.P1, t: 'H1 · Transit score vs subway riders', r: H4.H1, v: 'supported', hi: true },
+      { k: 'h2', P: L.P2, t: 'H2 · Vibrancy score vs people counted', r: H4.H2, v: 'not supported', hi: false }];
+    axisText(g, 'pt', rows.map(d => ({ k: d.k, t: d.t, d })), s => s.attr('x', L.x0).attr('y', d => d.d.P.y0 - 8).attr('class', 'pt cap'));
+    axisText(g, 'prho', rows.map(d => ({ k: d.k, t: 'ρ ' + sgn(d.r.rho), d })),
+      s => s.attr('x', b.x1).attr('y', d => (d.d.P.y0 + d.d.P.y1) / 2 + 4).attr('text-anchor', 'end').attr('class', d => 'prho' + (d.d.hi ? ' hi' : '')));
+    axisText(g, 'pv', rows.map(d => ({ k: d.k, t: d.v, d })),
+      s => s.attr('x', b.x1).attr('y', d => (d.d.P.y0 + d.d.P.y1) / 2 + 26).attr('text-anchor', 'end').attr('class', d => 'pv cap' + (d.d.hi ? ' hi' : '')));
+    g.selectAll('line.base').data(rows, d => d.k).join('line').attr('class', 'base')
+      .attr('x1', L.x0).attr('x2', L.x1).attr('y1', d => d.P.y1 + 6).attr('y2', d => d.P.y1 + 6);
+  },
   answer(b, L) {
     OV.bars(b, L, { axis: 'Spearman ρ: score vs real behaviour' });
     const g = family('bars');
@@ -241,11 +266,11 @@ const OV = {
 };
 
 /* a trend line (median of each fifth of the points, left to right) that draws itself after the dots land */
-function trend(g, pts) {
+function trend(g, pts, key = 'one') {
   const srt = pts.slice().sort((a, b) => a[2] - b[2]), k = 5, line = [];
   for (let j = 0; j < k; j++) { const c = srt.slice(Math.floor(j * srt.length / k), Math.floor((j + 1) * srt.length / k));
     line.push([d3.median(c, p => p[0]), d3.median(c, p => p[1])]); }
-  const path = g.selectAll('path.trend').data([line]).join('path').attr('class', 'trend').attr('d', d3.line().curve(d3.curveMonotoneX));
+  const path = g.selectAll('path.trend.' + key).data([line]).join('path').attr('class', 'trend ' + key).attr('d', d3.line().curve(d3.curveMonotoneX));
   const len = path.node().getTotalLength();
   if (STATIC) return;
   path.interrupt().attr('stroke-dasharray', len + ' ' + len).attr('stroke-dashoffset', len)
@@ -349,7 +374,7 @@ const K = v => v.toLocaleString('en-US');
 const TRANSIT = 11, VIBRANCY = 5;   // indices into DIMS (h1.json): Transit Connectivity, Urban Vibrancy
 const pp = r => r.p_perm === 0 ? 'p < 0.0001' : 'p = ' + r.p_perm.toFixed(2);
 const ci = r => `95% CI ${sgn(r.ci95[0])} to ${sgn(r.ci95[1])}`;
-const say = h => h.replace(/<p class="src">[\s\S]*?<\/p>/g, '').replace(/<span>(\d)<\/span>/g, '$1. ').replace(/<br>/g, ' ').replace(/<\/p><p>/g, '\n\n').replace(/<[^>]+>/g, '');   // speaker notes = the slide text, minus the small print
+const say = h => h.replace(/<p class="src">[\s\S]*?<\/p>/g, '').replace(/<span>(\d)<\/span>/g, '$1. ').replace(/<br>/g, ' ').replace(/<\/p>\s*<p[^>]*>/g, '\n\n').replace(/<[^>]+>/g, '');   // speaker notes = the slide text, minus the small print
 const SLIDES = [
   { i: 1, dim: TRANSIT, sec: 'Context', title: 'Strollane', kicker: 'Proof of concept · Manhattan · Yizhang Mu (ym3178) · PLA6619',
     num: () => K(P.segments),
@@ -367,10 +392,7 @@ const SLIDES = [
     txt: () => `<p>Each dot is a count site. Across: the Vibrancy score. Up: people per hour.</p><p>No pattern: the correlation is ${sgn(H4.H2.rho)}. Where shops are listed does not show where people walk.</p><p class="key no"><b>H2 is not supported:</b> mapped shops and venues do not measure street vibrancy.</p><p class="src">Spearman ρ ${sgn(H4.H2.rho)}, ${ci(H4.H2)}, ${pp(H4.H2)}, n = ${H4.H2.n} sites · hover a dot for the street</p>`,
     legend: null, lay: b => L.vscore(b), ov: (b, l) => OV.ped(b, l) },
   { i: 0, sec: 'Answer', title: 'Partly', kicker: 'Conclusion · limitations · next steps', num: null, legend: null,
-    lay: b => L.bars(b, [
-      { key: 'h1', label: 'H1 · Transit', v: H4.H1.rho, vt: '', col: PK, ci: H4.H1.ci95, hi: true },
-      { key: 'h2', label: 'H2 · Vibrancy', v: H4.H2.rho, vt: '', col: GREY, ci: H4.H2.ci95 }], [-0.5, 0.75]),
-    ov: (b, l) => OV.answer(b, l),
+    lay: b => L.both(b), ov: (b, l) => OV.both(b, l),
     txt: () => `<p class="key">So, can city data measure the walking experience? <b>Partly.</b> Transit: yes. Vibrancy: no. STROLLANE can trust its Transit score and should flag Vibrancy as unverified.</p><p><b>Limits:</b> behaviour, not feelings; one week; ${P.ped_sites} busy-street sites; ten qualities untested.</p><p><b>Next:</b> rebuild Vibrancy from activity data, test other qualities with tree canopy, noise and user ratings, then Brooklyn and Queens. Thank you.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · elianmu.github.io/urban_data_final</p>` }
 ].map(d => ({ ...d, notes: () => say(d.txt()) }));
 let STEPS = SLIDES.map(d => ({ ...ALL[d.i], ...d, chips: false, legend: d.legend || ALL[d.i].legend,
