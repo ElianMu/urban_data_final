@@ -13,11 +13,11 @@ pre.code{background:#f6f5f1;border-left:3px solid #1f6b4f} pre.out{background:#f
 <h2>1. Context and path</h2>
 <p>STROLLANE, my capstone, uses NYC open data to score the walking experience of every Manhattan street on twelve qualities, and recommends routes from those scores. As agreed in the proposal feedback, this course project is its <strong>proof of concept</strong>: Manhattan only, judged on data extraction, cleaning and analysis.</p>
 <p>A score is only useful if it matches what people really do. Of the twelve qualities, two have observed behaviour in open data to compare against, so the project tests those two, each against its own truth:</p>
-<p><strong>Research question.</strong> Can city data measure the walking experience that STROLLANE scores?</p>
-<p><strong>Main hypothesis.</strong> Partly: a score built from what is <em>built</em> matches real behaviour; a score built from what is only <em>listed</em> does not.</p>
+<p><strong>Research question.</strong> Can city data measure the walking experience? Specifically: (1) can subway entrance data measure <em>transit convenience</em>, and (2) can mapped shops and venues measure <em>street vibrancy</em>?</p>
+<p><strong>Hypotheses.</strong> Both can, and each is checked against its own observed data:</p>
 <ul>
-<li><strong>H1 · Transit Connectivity</strong> (built from MTA subway entrances: how many within 400 m, how far to the nearest) <strong>matches</strong> how much people really use the subway, measured by MTA ridership.</li>
-<li><strong>H2 · Urban Vibrancy</strong> (built from OpenStreetMap shops and venues within 150 m) <strong>does not match</strong> how many people really walk there, measured by NYC DOT pedestrian counts.</li>
+<li><strong>H1 · Transit.</strong> Streets with a high Transit Connectivity score (built from MTA subway entrances: how many within 400 m, how far to the nearest) sit by stations that people really use more, measured by MTA ridership.</li>
+<li><strong>H2 · Vibrancy.</strong> Streets with a high Urban Vibrancy score (built from OpenStreetMap shops and venues within 150 m) have more people walking, measured by NYC DOT pedestrian counts.</li>
 </ul>
 <p>An earlier draft tested subway entrances against pedestrian counts, but footfall measures liveliness, not how easy the subway is to reach, so Transit now has its own truth. Both truths record behaviour, not feelings; neither is used in any score, so the tests are not circular.</p>
 <h2>2. Data extraction</h2>
@@ -55,7 +55,7 @@ pre.code{background:#f6f5f1;border-left:3px solid #1f6b4f} pre.out{background:#f
 <td>+0.417</td>
 <td>&lt; 0.0001</td>
 <td>+0.25 to +0.56</td>
-<td>matches, as predicted</td>
+<td>supported</td>
 </tr>
 <tr>
 <td>H2</td>
@@ -64,7 +64,7 @@ pre.code{background:#f6f5f1;border-left:3px solid #1f6b4f} pre.out{background:#f
 <td>−0.028</td>
 <td>0.870</td>
 <td>−0.41 to +0.34</td>
-<td>no match, as predicted</td>
+<td>not supported</td>
 </tr>
 </tbody>
 </table>
@@ -126,7 +126,7 @@ pre.code{background:#f6f5f1;border-left:3px solid #1f6b4f} pre.out{background:#f
 </table>
 <p><em>Table 2. Robustness checks (notebook §4b; 2,000 resamples each).</em></p>
 <h2>5. Results and use</h2>
-<p>The main hypothesis holds: city data measures the walking experience <strong>partly</strong>. The score built from physical infrastructure matches real subway use; the score built from listings does not match footfall. For STROLLANE, built-data scores can be trusted and listing-based ones should be flagged as unverified, with Urban Vibrancy rebuilt from activity data and tested on new count rounds.</p>
+<p>The answer is <strong>partly</strong>. Transit: yes, subway entrance data measures transit convenience (H1 supported). Vibrancy: no, shop and venue listings show where places are recorded, not where people walk (H2 not supported). For STROLLANE, the Transit score can be trusted and the Vibrancy score should be flagged as unverified, with Urban Vibrancy rebuilt from activity data and tested on new count rounds.</p>
 <p><strong>Response to the proposal feedback.</strong> As suggested, I narrowed the project to a proof of concept: Manhattan, and the two qualities with observed truth in open data. The questions on landmark types, tree granularity and network analysis concern the full app and are left to the capstone. In brief, its pipeline uses designated LPC individual landmark lots only, street trees from the Forestry inventory, and walking distances computed once on the OpenStreetMap walking graph. The interactive element is the website: hovering a station or count site shows its name and observed value.</p>
 <figure><img src="../figures/ym3178_fig1_truth_map.png" style="max-width:55%"><figcaption>Figure 1. The two observed truths: 121 subway stations (size = entries, 6–12 Oct 2025) and the 36 NYC DOT pedestrian count sites (notebook §5).</figcaption></figure>
 <figure><img src="../figures/ym3178_fig2_h1_transit.png" style="max-width:72%"><figcaption>Figure 2. H1: Transit Connectivity of the streets within 400 m of each station vs subway entries in one week.</figcaption></figure>
@@ -276,9 +276,10 @@ pre.code{background:#f6f5f1;border-left:3px solid #1f6b4f} pre.out{background:#f
 street on twelve qualities, and recommends routes from those scores. This notebook is the proof of
 concept the instructor approved: Manhattan only, graded on <strong>data extraction, cleaning and
 analysis</strong>. It checks whether two of those scores match what people actually do.</p>
-<p><strong>Research question.</strong> Can city data measure the walking experience that STROLLANE scores?</p>
-<p><strong>Main hypothesis.</strong> Partly: a score built from what is <em>built</em> matches real behaviour; a score
-built from what is only <em>listed</em> does not.</p>
+<p><strong>Research question.</strong> Can city data measure the walking experience? Two parts of it:
+1. Can <strong>subway entrance</strong> data measure <strong>transit convenience</strong>?
+2. Can <strong>mapped shops and venues</strong> measure <strong>street vibrancy</strong>?</p>
+<p><strong>Hypotheses.</strong> Both can. Each is then checked against its own real-world data.</p>
 <table>
 <thead>
 <tr>
@@ -291,14 +292,14 @@ built from what is only <em>listed</em> does not.</p>
 </thead>
 <tbody>
 <tr>
-<td><strong>H1 · Transit</strong> matches</td>
+<td><strong>H1 · Transit:</strong> streets with a high score sit by stations people use more</td>
 <td>Transit Connectivity (MTA subway entrances: count within 400 m, walking distance to the nearest)</td>
 <td>how well a street connects to the subway</td>
 <td>MTA subway ridership, one week, 121 stations</td>
 <td>Spearman ρ, station level</td>
 </tr>
 <tr>
-<td><strong>H2 · Vibrancy</strong> does not match</td>
+<td><strong>H2 · Vibrancy:</strong> streets with a high score have more people walking</td>
 <td>Urban Vibrancy (OpenStreetMap places within 150 m: number × variety)</td>
 <td>how lively a street is</td>
 <td>NYC DOT pedestrian counts, 36 sites</td>
@@ -615,8 +616,7 @@ H2 · Urban Vibrancy vs pedestrian counts       [-0.41, 0.34]   36</pre>
 <div class="nbmd"><p><strong>Reading.</strong> H1: ρ is positive, a permutation never produced one this large, and the interval stays
 well above zero: stations serving streets STROLLANE rates as better connected are used by more
 people. <strong>H1 is supported.</strong> H2: ρ is about zero and its interval spans zero: the Vibrancy score
-says nothing about how many people walk at these sites. <strong>H2 is supported.</strong> (Zero is what H2
-predicts: "does not match", not "the opposite".)</p>
+says nothing about how many people walk at these sites. <strong>H2 is not supported.</strong></p>
 <p><strong>4b. Robustness.</strong> Is H1 an artefact of the 400 m catchment, or of averaging scores over streets?
 Is H2 hidden by the percentile step or by mixing count with variety? The same tests on variants
 (2,000 resamples each).</p></div>
@@ -704,9 +704,9 @@ fig.savefig(FIG / &#x27;ym3178_fig4_h1_h2_summary.png&#x27;, dpi=200, bbox_inche
 print(sorted(p.name for p in FIG.glob(&#x27;ym3178_fig*.png&#x27;)))</pre>
 <pre class="out">[&#x27;ym3178_fig1_truth_map.png&#x27;, &#x27;ym3178_fig2_h1_transit.png&#x27;, &#x27;ym3178_fig3_h2_vibrancy.png&#x27;, &#x27;ym3178_fig4_h1_h2_summary.png&#x27;]</pre>
 <div class="nbmd"><h2>6. Conclusion and limitations</h2>
-<p><strong>Answer: partly.</strong> The Transit Connectivity score, built from where subway entrances are, matches
-real subway use. The Urban Vibrancy score, built from mapped shops and venues, does not match how
-many people walk. For STROLLANE: trust scores built from what is physically there, and rebuild
+<p><strong>Answer: partly.</strong> Transit: yes. The Transit Connectivity score, built from subway entrances,
+matches real subway use (H1 supported). Vibrancy: no. The Urban Vibrancy score, built from mapped
+shops and venues, does not match how many people walk (H2 not supported). For STROLLANE: trust scores built from what is physically there, and rebuild
 Vibrancy from activity data instead of listings, tested on new count rounds.</p>
 <p><strong>Limitations.</strong>
 - <strong>Behaviour, not feelings.</strong> Ridership shows that people use a station, not that reaching it is

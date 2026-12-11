@@ -10,12 +10,12 @@ STROLLANE, my capstone, uses NYC open data to score the walking experience of ev
 
 A score is only useful if it matches what people really do. Of the twelve qualities, two have observed behaviour in open data to compare against, so the project tests those two, each against its own truth:
 
-**Research question.** Can city data measure the walking experience that STROLLANE scores?
+**Research question.** Can city data measure the walking experience? Specifically: (1) can subway entrance data measure *transit convenience*, and (2) can mapped shops and venues measure *street vibrancy*?
 
-**Main hypothesis.** Partly: a score built from what is *built* matches real behaviour; a score built from what is only *listed* does not.
+**Hypotheses.** Both can, and each is checked against its own observed data:
 
-- **H1 · Transit Connectivity** (built from MTA subway entrances: how many within 400 m, how far to the nearest) **matches** how much people really use the subway, measured by MTA ridership.
-- **H2 · Urban Vibrancy** (built from OpenStreetMap shops and venues within 150 m) **does not match** how many people really walk there, measured by NYC DOT pedestrian counts.
+- **H1 · Transit.** Streets with a high Transit Connectivity score (built from MTA subway entrances: how many within 400 m, how far to the nearest) sit by stations that people really use more, measured by MTA ridership.
+- **H2 · Vibrancy.** Streets with a high Urban Vibrancy score (built from OpenStreetMap shops and venues within 150 m) have more people walking, measured by NYC DOT pedestrian counts.
 
 An earlier draft tested subway entrances against pedestrian counts, but footfall measures liveliness, not how easy the subway is to reach, so Transit now has its own truth. Both truths record behaviour, not feelings; neither is used in any score, so the tests are not circular.
 
@@ -45,8 +45,8 @@ Each score was ranked against its truth with **Spearman's ρ**: ranks suit skewe
 
 | Hypothesis | Score vs observed truth | n | ρ | permutation p | 95 % interval | Result |
 |---|---|---|---|---|---|---|
-| H1 | Transit Connectivity vs subway entries in one week | 121 stations | +0.417 | < 0.0001 | +0.25 to +0.56 | matches, as predicted |
-| H2 | Urban Vibrancy vs people per hour | 36 sites | −0.028 | 0.870 | −0.41 to +0.34 | no match, as predicted |
+| H1 | Transit Connectivity vs subway entries in one week | 121 stations | +0.417 | < 0.0001 | +0.25 to +0.56 | supported |
+| H2 | Urban Vibrancy vs people per hour | 36 sites | −0.028 | 0.870 | −0.41 to +0.34 | not supported |
 
 *Table 1. The two tests (notebook §4, Figures 2–4).*
 
@@ -66,7 +66,7 @@ Each score was ranked against its truth with **Spearman's ρ**: ranks suit skewe
 
 ## 5. Results and use
 
-The main hypothesis holds: city data measures the walking experience **partly**. The score built from physical infrastructure matches real subway use; the score built from listings does not match footfall. For STROLLANE, built-data scores can be trusted and listing-based ones should be flagged as unverified, with Urban Vibrancy rebuilt from activity data and tested on new count rounds.
+The answer is **partly**. Transit: yes, subway entrance data measures transit convenience (H1 supported). Vibrancy: no, shop and venue listings show where places are recorded, not where people walk (H2 not supported). For STROLLANE, the Transit score can be trusted and the Vibrancy score should be flagged as unverified, with Urban Vibrancy rebuilt from activity data and tested on new count rounds.
 
 **Response to the proposal feedback.** As suggested, I narrowed the project to a proof of concept: Manhattan, and the two qualities with observed truth in open data. The questions on landmark types, tree granularity and network analysis concern the full app and are left to the capstone. In brief, its pipeline uses designated LPC individual landmark lots only, street trees from the Forestry inventory, and walking distances computed once on the OpenStreetMap walking graph. The interactive element is the website: hovering a station or count site shows its name and observed value.
 

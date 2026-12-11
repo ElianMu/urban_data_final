@@ -7,15 +7,16 @@
 # concept the instructor approved: Manhattan only, graded on **data extraction, cleaning and
 # analysis**. It checks whether two of those scores match what people actually do.
 #
-# **Research question.** Can city data measure the walking experience that STROLLANE scores?
+# **Research question.** Can city data measure the walking experience? Two parts of it:
+# 1. Can **subway entrance** data measure **transit convenience**?
+# 2. Can **mapped shops and venues** measure **street vibrancy**?
 #
-# **Main hypothesis.** Partly: a score built from what is *built* matches real behaviour; a score
-# built from what is only *listed* does not.
+# **Hypotheses.** Both can. Each is then checked against its own real-world data.
 #
 # | Hypothesis | STROLLANE score (city data behind it) | Experience it claims to measure | Observed truth | Test |
 # |---|---|---|---|---|
-# | **H1 · Transit** matches | Transit Connectivity (MTA subway entrances: count within 400 m, walking distance to the nearest) | how well a street connects to the subway | MTA subway ridership, one week, 121 stations | Spearman ρ, station level |
-# | **H2 · Vibrancy** does not match | Urban Vibrancy (OpenStreetMap places within 150 m: number × variety) | how lively a street is | NYC DOT pedestrian counts, 36 sites | Spearman ρ, site level |
+# | **H1 · Transit:** streets with a high score sit by stations people use more | Transit Connectivity (MTA subway entrances: count within 400 m, walking distance to the nearest) | how well a street connects to the subway | MTA subway ridership, one week, 121 stations | Spearman ρ, station level |
+# | **H2 · Vibrancy:** streets with a high score have more people walking | Urban Vibrancy (OpenStreetMap places within 150 m: number × variety) | how lively a street is | NYC DOT pedestrian counts, 36 sites | Spearman ρ, site level |
 #
 # **Why only these two.** Of the twelve qualities, these are the two with observed behaviour in open
 # data to compare against. Neither truth is used in any score, so the tests are not circular.
@@ -255,8 +256,7 @@ pd.DataFrame({'H1 · Transit Connectivity vs subway ridership': H1, 'H2 · Urban
 # **Reading.** H1: ρ is positive, a permutation never produced one this large, and the interval stays
 # well above zero: stations serving streets STROLLANE rates as better connected are used by more
 # people. **H1 is supported.** H2: ρ is about zero and its interval spans zero: the Vibrancy score
-# says nothing about how many people walk at these sites. **H2 is supported.** (Zero is what H2
-# predicts: "does not match", not "the opposite".)
+# says nothing about how many people walk at these sites. **H2 is not supported.**
 #
 # **4b. Robustness.** Is H1 an artefact of the 400 m catchment, or of averaging scores over streets?
 # Is H2 hidden by the percentile step or by mixing count with variety? The same tests on variants
@@ -345,9 +345,9 @@ print(sorted(p.name for p in FIG.glob('ym3178_fig*.png')))
 
 # %% [markdown]
 # ## 6. Conclusion and limitations
-# **Answer: partly.** The Transit Connectivity score, built from where subway entrances are, matches
-# real subway use. The Urban Vibrancy score, built from mapped shops and venues, does not match how
-# many people walk. For STROLLANE: trust scores built from what is physically there, and rebuild
+# **Answer: partly.** Transit: yes. The Transit Connectivity score, built from subway entrances,
+# matches real subway use (H1 supported). Vibrancy: no. The Urban Vibrancy score, built from mapped
+# shops and venues, does not match how many people walk (H2 not supported). For STROLLANE: trust scores built from what is physically there, and rebuild
 # Vibrancy from activity data instead of listings, tested on new count rounds.
 #
 # **Limitations.**
