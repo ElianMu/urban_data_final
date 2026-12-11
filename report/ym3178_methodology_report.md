@@ -1,133 +1,97 @@
-# Whose City Does Walking Data Describe? Methodology Report
+# Can City Data Reflect Real Walking? Methodology Report
 
 **PLA6619 Urban Data · Term Project · Yizhang Mu (ym3178) · December 2026**
 
-Final deliverable: `ym3178_final_story.html` (interactive web page) · Code: `analysis/ym3178_methodology.ipynb` (all analysis for this project) and `code/` (the upstream STROLLANE pipeline that built the street data).
+Deliverable: the web presentation `ym3178_presentation.html` (link in `ym3178_website_link.docx`) · Code: `analysis/ym3178_final.ipynb` · Street data: the STROLLANE pipeline (github.com/ElianMu/strollane).
 
-## 1. Question and hypotheses
+## 1. Context and path
 
-**Research question.** What can public data tell us about Manhattan's walking environment, and whose city does it describe?
+STROLLANE, my capstone, scores every Manhattan street on twelve walking qualities and recommends routes. As agreed in the proposal feedback, this course project is its **proof of concept**: Manhattan only, judged on data extraction, cleaning and analysis.
 
-**Main hypothesis.** Public data can describe walking quality street by street, but part of the city it draws comes from how the data was recorded, not from the street itself.
+The project took several turns. My first questions asked whether open data described *walking experience* or *whose city* it described. Neither could be tested: experience is not recorded anywhere street by street, and comparing twelve scores built by my own rules with each other risks finding only my rules. The final question is narrower and testable because both sides are measured independently:
 
-The STROLLANE pipeline is used only as a data pipeline: it turns 17 public street datasets into 20 scored indicators and 12 walking qualities for each of 10,533 Manhattan street segments. Route recommendation, which the pipeline also supports, is not part of this study.
+**Research question.** Can NYC city data reflect how people really walk on a street?
 
-| | Hypothesis | Test | Result |
+**Main hypothesis.** Partly: data on what is *built* can; data on what is only *listed* cannot.
+
+- **H1 · Built.** Subway entrances (feeding *Transit Connectivity*) track how many people walk on a street.
+- **H2 · Listed.** Mapped shops and venues (feeding *Urban Vibrancy*) do not.
+
+"How people walk" is measured as **people per hour**. It is how many walk, not how the walk feels.
+
+## 2. Data extraction
+
+Ground truth is the NYC DOT Bi-Annual Pedestrian Counts, the only observed footfall in the pipeline. It is never used in any score, so the test is not circular. The STROLLANE pipeline loaded 17 sources (Table 3) onto 10,533 street segments (1,033 km), cut from NYC LION centrelines with highways, ramps, bridges and ferry lines removed, in UTM 18N metres (EPSG:32618). For this project I re-extracted the two tables the tests depend on: the DOT counts (36 Manhattan sites, twelve periods over four rounds, October 2024 to May 2026) and the MTA subway entrances, downloaded again from the data.ny.gov API on 10 December 2026 (868 Manhattan records).
+
+## 3. Data cleaning
+
+**Counts.** Period totals were divided by period length (weekday 7–9 AM: 2 h; weekday 4–7 PM: 3 h; Saturday 12–2 PM: 2 h). Zero or missing totals mean "not counted", so they are dropped, not read as zero people; all 36 sites had twelve valid periods. Each site's rate is the median of its periods, so one unusual day cannot dominate. Rates range from 341 to 5,464 people per hour (median 2,168).
+
+**Sites to streets.** Each count is a mid-block screenline, so it was attached to the nearest segment within 30 m (largest snap 18.7 m), close enough to avoid cross streets. My recomputation reproduces the pipeline's stored value to within 0.0003 people per hour.
+
+**Entrances.** Only entrances that allow entry were kept (840); 28 exit-only stairs were dropped because they bring no one onto a street. No coordinates were missing; 10 duplicate coordinates were kept and counted, since two stairs can share a geocoded point. Counting entrances within 400 m reproduces the pipeline on 10,527 of 10,533 segments and on all 36 test sites.
+
+**Pipeline cleaning** (upstream, summarised because it shaped every score): the tree inventory's "full" records include 11,703 dead and 4,401 unknown trees; NYPD complaint dates reach back to the year 1010, so 406 rows were rejected and 4 reports dated before their incident quarantined; 11 % of segments have no roadway width and are scored on what exists, never as zero.
+
+## 4. Analysis
+
+Each predictor was ranked against people per hour with **Spearman's ρ**. Ranks suit skewed counts and need no straight-line assumption. With only 36 sites, every ρ carries a **permutation p** (10,000 shuffles of the counts) and a **bootstrap 95 % interval** (10,000 resamples of the sites), with a fixed seed so results reproduce.
+
+| Hypothesis | Predictor | ρ | permutation p | 95 % interval | Result |
+|---|---|---|---|---|---|
+| H1 · Built | Subway entrances within 400 m | +0.447 | 0.0055 | +0.09 to +0.73 | supported |
+| H2 · Listed | Vibrancy index, OSM places within 150 m | −0.022 | 0.896 | −0.40 to +0.35 | supported |
+
+*Table 1. The two tests (notebook §4, Figures 2–3).*
+
+**Robustness** (Table 2). H1 holds at 200 m and weakens at 800 m, as expected when entrances a ten-minute walk away count as "nearby". H2 is not hidden by mixing count with variety: neither half relates to footfall.
+
+| Variant | ρ | permutation p | 95 % interval |
 |---|---|---|---|
-| H1 · Space | Walking quality comes in patches of a few blocks, not whole neighbourhoods. | η² for each quality between 12 community districts, between 310 census tracts, and between random groups of tract size | **Supported in its reworded form.** Districts explain 5–31 % of the variation, tracts 27–87 %, random groups about 3 %. The original wording, "differs street by street, not by neighbourhood", was disproved at tract scale. |
-| H2 · Society | Higher-income tracts score higher on walking quality. | Spearman ρ between tract median income and the tract mean of each quality (294 tracts), Benjamini–Hochberg correction; the same test for each raw indicator | **Partly supported.** 6 of 12 qualities rise with income (q < 0.05), led by Architecture (ρ = +0.43). Mapped and designated features follow income; the built street features tested do not. |
-| H3 · Data | Indicators built from complaints or records reflect who records them, not only the street. | (a) complaint counts vs income with activity and density held fixed; (b) vibrancy score vs observed pedestrian counts; (c) recorded trees on park streets | **Supported, with a caveat.** Noise complaints fall with income after controls (β = −0.54), but crime and crash reports do too, so the test cannot fully separate reporting from real difference. Vibrancy does not track footfall (ρ = −0.02); subway entrances do (ρ = +0.45). 75 % of park streets record zero trees. |
+| Subway entrances within 200 m | +0.426 | 0.0085 | +0.09 to +0.72 |
+| Subway entrances within 800 m | +0.327 | 0.050 | −0.05 to +0.62 |
+| OSM place count only | −0.069 | 0.694 | −0.39 to +0.25 |
+| OSM place variety only | +0.036 | 0.841 | −0.31 to +0.40 |
 
-## 2. Data sources
+*Table 2. Robustness checks (notebook §4b).*
 
-Street-level sources were downloaded by the STROLLANE pipeline between 23 October and 10 November 2026. Retrieval dates and record counts are taken from the build manifest (`src/data/dimensions/manhattan/manifest.json`); 17 of its 18 specified sources were acquired; OpenStreetMap places and the OSM walking network count as two of them (item 5). Records are for Manhattan unless stated otherwise.
+**Whole qualities.** The same test on all twelve STROLLANE quality scores, Benjamini–Hochberg corrected, confirms the pattern: Transit Connectivity ρ = +0.489 (corrected p = 0.015), Urban Vibrancy ρ = −0.028 (0.87). One untested quality stands out: Access & Safety, ρ = −0.684 (0.0001). Crash and crime reports pile up where people are, so busy streets score as "unsafe". Like H2, this shows records following people rather than describing the street (Figure 4). It is reported as context, not a finding.
 
-1. NYC Department of City Planning. *NYC Street Centerline (LION)*. NYC Open Data, https://data.cityofnewyork.us/d/inkn-q76z. Retrieved 2026-10-23. 13,306 records read, 10,533 walkable segments kept; highways, bridges, tunnels, ramps and ferry lines excluded.
-2. NYC Landmarks Preservation Commission. *Individual Landmark Lots*. ArcGIS FeatureServer `Ind_Landmark_Lots_POLY`. Retrieved 2026-10-23. 995 lots.
-3. NYC Department of Parks & Recreation. *Forestry Tree Points*. NYC Open Data, https://data.cityofnewyork.us/d/hn5i-inap. Retrieved 2026-10-23. 174,207 trees (`tpstructure = 'Full'`).
-4. NYC Department of Parks & Recreation. *Parks Properties*. NYC Open Data, https://data.cityofnewyork.us/d/enfh-gkve. Retrieved 2026-10-23. 396 properties.
-5. OpenStreetMap contributors. *OpenStreetMap*: places via the Overpass API (76,712 amenity, shop, tourism, leisure and historic features) and the walking network via OSMnx (122,092 Manhattan edges). © OpenStreetMap contributors, ODbL. Retrieved 2026-10-23.
-6. NYC 311. *311 Service Requests from 2010 to Present*, complaint types beginning with "Noise". NYC Open Data, https://data.cityofnewyork.us/d/erm2-nwe9. Window 2025-10-23 to 2026-10-23. 177,034 requests.
-7. NYC Office of Technology and Innovation. *NYC Planimetric Database: Sidewalk*. NYC Open Data, https://data.cityofnewyork.us/d/52n9-sdep. Retrieved 2026-10-23. 9,730 polygons.
-8. NYC Department of Transportation. *Seating Locations*. NYC Open Data, https://data.cityofnewyork.us/d/esmy-s8q5. Retrieved 2026-10-24. 1,194 locations.
-9. NYC Department of Transportation. *Pedestrian Ramp Locations*. NYC Open Data, https://data.cityofnewyork.us/d/ufzp-rrqu. 23,668 ramps.
-10. NYC Department of Transportation. *Bi-Annual Pedestrian Counts*. NYC Open Data, https://data.cityofnewyork.us/d/cqsj-cfgu. Retrieved 2026-11-10. 36 Manhattan locations. **Used only for validation (H3b).**
-11. NYPD. *Motor Vehicle Collisions – Crashes*. NYC Open Data, https://data.cityofnewyork.us/d/h9gi-nx95. Window 2023-10-24 to 2026-10-23, pedestrian injured or killed. 4,204 crashes.
-12. NYPD. *NYPD Complaint Data Historic* (qgea-i56i) and *Current Year to Date* (5uac-w243). NYC Open Data. Felonies and misdemeanours. Retrieved 2026-10-24. 171,188 complaints.
-13. NYC Department of City Planning. *Waterfront Public Access Areas*. NYC Open Data, https://data.cityofnewyork.us/d/388s-pnvc. Open or partially open. 42 areas.
-14. NYC Office of Technology and Innovation. *NYC Planimetric Database: Hydrography*. NYC Open Data, https://data.cityofnewyork.us/d/pjs3-c3z5. Rivers, bays and channels. 86 features.
-15. NYC DOHMH. *NYC Community Air Survey, annual NO₂*. NYC Open Data, https://data.cityofnewyork.us/d/c3uy-2p5r. Context only; not scored.
-16. Metropolitan Transportation Authority. *MTA Subway Entrances and Exits: 2024*. data.ny.gov, https://data.ny.gov/d/i9wp-a4ja. Entry allowed. 840 entrances.
-17. U.S. Census Bureau. *American Community Survey 2020–2024 5-year estimates*, table **B19013** (median household income), New York County census tracts. Retrieved 2026-12-10 via the Census Reporter API (https://api.censusreporter.org), release `acs2024_5yr`. 310 tracts, 298 with an estimate. File: `data/external/acs2024_5yr_B19013_manhattan_tracts.json`.
-18. U.S. Census Bureau. *American Community Survey 2020–2024 5-year estimates*, table **B01003** (total population), New York County census tracts. Retrieved 2026-12-10 via the Census Reporter API, release `acs2024_5yr`. 310 tracts, 304 with a non-zero population. File: `data/external/acs2024_5yr_B01003_manhattan_tracts.json`. Used for residential density in H3a.
-19. U.S. Census Bureau. *2023 Cartographic Boundary File, Census Tracts, New York (cb_2023_36_tract_500k)*. https://www2.census.gov/geo/tiger/GENZ2023/shp/. Retrieved 2026-12-10. File: `data/external/cb_2023_36_tract_500k.zip`.
+## 5. Results and use
 
-Basemap tiles on the web page: © OpenStreetMap contributors © CARTO.
+The main hypothesis holds: city data reflects real walking **partly**. Built infrastructure tracks footfall; listings do not. For STROLLANE, this means relying on built data and rebuilding Urban Vibrancy from activity data such as MTA hourly subway ridership, which records people rather than shops.
 
-Specified but **not acquired**: the 2021 NYC land-cover raster (TNC / UVM; tree canopy and impervious surface). These two indicators are N/A everywhere and never enter a score.
+The proposal feedback asked four questions. **Landmarks:** designated LPC individual landmark lots only (995), historic districts excluded. **Trees:** Forestry street-tree points, assigned to the nearest segment within 30 m (trees per km). Park woodland is not in the inventory, and the 2021 canopy raster was not acquired. **Network analysis:** distances to seats, water and subway are computed once on the OSMnx walking graph (122,092 edges), so routing only re-ranks candidates. **Interactive map:** the web presentation's animated street map and hover scatterplots; STROLLANE's Map Mode is the capstone version.
 
-## 3. How the street scores were built (upstream pipeline, `code/street_scores/`)
+## 6. Limitations
 
-1. **Spatial unit.** Each walkable LION segment, projected to EPSG:32618 (metres).
-2. **Indicators.** 22 indicators were computed along each segment, sampled every 20–40 m along the centreline; 20 are scored and 2 (DOT pedestrian counts, NO₂) are kept for validation or context:
-    - distance-decay (Gaussian) proximity to landmarks, cultural venues, food and retail places, and scenic places;
-    - tree density within 30 m, using an 80 m minimum length;
-    - share of sample points inside parks or sidewalks;
-    - network walking distance to seating, the waterfront and subway entrances;
-    - intensity of complaints and crashes within 150 m;
-    - roadway width, junction counts, route directness, distance to highways.
+- **Thirty-six sites**, chosen by DOT on busy corridors, so quiet residential streets are absent. That is enough to detect H1, not to rule out a weak H2 effect.
+- **Counts are not experience.** Ten qualities (trees, quiet, safety …) have no street-level ground truth; the next step is ratings from app users.
+- **No re-fitting on these sites.** Trying predictors until one matches these counts would overfit; a rebuilt Vibrancy must be tested on new rounds or ratings.
+- **Manhattan only**, as scoped.
 
-    Method, unit and direction for each indicator are in `code/street_scores/spec.py`.
+## Data sources and tools
 
-3. **Percentiles.** Each indicator is ranked 0–100 among all segments of Manhattan, Brooklyn and western Queens together (77,349 segments). Ties take the lowest rank, and indicators where lower is better are reversed. A missing value stays missing and is never 0.
-4. **Qualities.** Each of the 12 qualities is the equal-weight mean of its available indicator percentiles.
-5. **Tests.** 19 unit tests pass (`src/data/dimensions/test_report.txt`), including recomputing the exported scores from the indicator file and an independent brute-force check of the landmark indicator.
-
-## 4. Analysis for this project (`analysis/ym3178_methodology.ipynb`)
-
-All numbers on the web page and the slides come from this notebook, which writes `web/data/*.json` and `analysis/ym3178_results.json`. The page reads those files and contains no hard-coded results.
-
-**§2 Join to census tracts.** Each segment's midpoint is assigned to the census tract that contains it (10,507 of 10,533 matched; the other 26 midpoints fall outside every tract polygon). Residential density = B01003 population ÷ tract land area (km²).
-
-**§3 H1, space.**
-
-- η² = Σ nₖ(x̄ₖ − x̄)² / Σ(xᵢ − x̄)², the between-group share of segment-level variance, for each quality.
-- Groupings: 12 community districts (10,049 segments with a district); 310 census tracts (10,507 segments); and a null in which tract labels are shuffled across segments, keeping tract sizes (20 shuffles, seed 42).
-- Results: districts 5–31 %, tracts 27–87 %, random groups about 3 % for every quality. Patchiest at tract scale: Nature 27 %, Spatial Comfort 42 %, Quiet & Relax 42 %. Most tract-bound: Environment 87 %, which is driven by distance to highways.
-- Reading: big districts are mixed inside, but quality clusters at the scale of a few blocks, far above chance.
-
-**§4 H2, society.**
-
-- Tracts with ≥ 5 segments, an income estimate and residents: 294. Quintile median incomes: $39,000, $74,000, $121,000, $162,000, $207,000.
-- Spearman ρ between median income and each tract-mean quality; Benjamini–Hochberg q across the 12 tests. Gap = mean of the richest 20 % of tracts minus the poorest 20 %.
-
-| Quality | ρ | q | Gap (points) |
-|---|---|---|---|
-| Architecture | +0.43 | < 0.001 | +22.2 |
-| Urban Vibrancy | +0.35 | < 0.001 | +11.9 |
-| Food & Retail | +0.33 | < 0.001 | +15.9 |
-| Culture | +0.31 | < 0.001 | +19.1 |
-| Transit Connectivity | +0.24 | < 0.001 | +9.8 |
-| Quiet & Relax | +0.23 | < 0.001 | +6.9 |
-| Environment | +0.10 | 0.14 | +7.4 |
-| Scenic & Visual | +0.10 | 0.14 | +4.4 |
-| Walkability | +0.09 | 0.19 | +4.3 |
-| Access & Safety | +0.04 | 0.44 | +4.1 |
-| Nature | −0.06 | 0.32 | −0.9 |
-| Spatial Comfort | −0.07 | 0.31 | −0.8 |
-
-- Indicator level: mapped or designated features follow income (landmark lots ρ = +0.40, OSM food places +0.38, vibrancy index +0.36, cultural venues +0.31). The built street features tested do not: street width +0.05, sidewalk share −0.02, distance to seating +0.04, junctions +0.02, street trees +0.03 (all p > 0.3). One built feature is an exception: curb-ramp coverage rises with income (ρ = +0.19, p = 0.001).
-
-**§5 H3, data.**
-
-- **(a) Reporting test.** Rank regression on the 294 tracts (all variables rank-standardized): indicator ~ log income + vibrancy index + food places + road width + distance to a highway + subway entrances + residential density. The income coefficient β is compared with the raw Spearman ρ.
-
-| Indicator | ρ with income, raw | β, controls held fixed | p | R² |
+| Source | Publisher | Link | Retrieved | Records |
 |---|---|---|---|---|
-| Noise complaints | −0.45 | −0.54 | 6 × 10⁻²⁴ | 0.44 |
-| Crime reports | −0.19 | −0.46 | 3 × 10⁻²⁰ | 0.50 |
-| Pedestrian-injury crashes | +0.03 | −0.22 | 9 × 10⁻⁶ | 0.42 |
+| Bi-Annual Pedestrian Counts | NYC DOT | data.cityofnewyork.us/d/cqsj-cfgu | 2026-11-10 | 36 |
+| Subway Entrances and Exits: 2024 | MTA | data.ny.gov/d/i9wp-a4ja | 2026-12-10 | 868 (840 entry) |
+| Street Centerline (LION) | NYC DCP | data.cityofnewyork.us/d/inkn-q76z | 2026-10-23 | 10,533 segments |
+| Points of interest; pedestrian network | OpenStreetMap contributors (ODbL), via Overpass API and OSMnx | openstreetmap.org | 2026-10-23 | 76,712 places; 122,092 edges |
+| Forestry Tree Points | NYC Parks | data.cityofnewyork.us/d/hn5i-inap | 2026-10-23 | 174,207 |
+| Parks Properties | NYC Parks | data.cityofnewyork.us/d/enfh-gkve | 2026-10-23 | 396 |
+| Individual Landmark Lots | NYC LPC | LPC ArcGIS FeatureServer Ind_Landmark_Lots_POLY | 2026-10-23 | 995 |
+| 311 Service Requests (noise) | NYC 311 | data.cityofnewyork.us/d/erm2-nwe9 | 2026-10-23 | 177,034 |
+| Planimetric Sidewalk; Hydrography | NYC OTI | data.cityofnewyork.us/d/52n9-sdep; /d/pjs3-c3z5 | 2026-10-23/24 | 9,730; 86 |
+| Seating Locations; Pedestrian Ramps | NYC DOT | data.cityofnewyork.us/d/esmy-s8q5; /d/ufzp-rrqu | 2026-10-24 | 1,194; 23,668 |
+| Motor Vehicle Collisions — Crashes | NYPD | data.cityofnewyork.us/d/h9gi-nx95 | 2026-10-23 | 4,204 |
+| Complaint Data Historic + YTD | NYPD | data.cityofnewyork.us/d/qgea-i56i; /d/5uac-w243 | 2026-10-24 | 171,188 |
+| Waterfront Public Access Areas | NYC DCP | data.cityofnewyork.us/d/388s-pnvc | 2026-10-24 | 42 |
+| NYCCAS annual NO₂ (context only) | NYC DOHMH | data.cityofnewyork.us/d/c3uy-2p5r | 2026-11-10 | 12 |
+| Land Cover 2021 (not acquired) | TNC / UVM | data.cityofnewyork.us/d/he6d-2qns | — | — |
 
-   Noise complaints are more common in poorer tracts than their street activity and density predict. But crime and crash records show the same pattern once the controls are in, so this test cannot fully separate a real difference from a difference in reporting. Noise is the strongest case, not a proof.
+*Table 3. Every source in the pipeline manifest, with the two re-extracted here listed first.*
 
-- **(b) Foot-traffic truth.** Spearman ρ between DOT people-per-hour and each indicator at the 36 count sites: vibrancy index −0.02, OSM food places +0.05, subway entrances +0.45 (p = 0.006). The vibrancy score describes where places are mapped, not where people walk.
-- **(c) Trees.** Of the 410 segments lying ≥ 90 % inside parks, 307 (75 %) record zero trees; their median Nature score is 49.4. The Forestry inventory records street trees, not park woodland.
+**Tools.** Python 3 with pandas, GeoPandas and Shapely (spatial joins, 30 m and 400 m queries in EPSG:32618), SciPy (Spearman ρ, Benjamini–Hochberg), Matplotlib (Figures 1–4), OSMnx (walking graph; Boeing 2017), and D3 with canvas for the web presentation.
 
-## 5. Limits: what the data cannot say
-
-- **Modifiable areal unit problem (MAUP).** η² and every tract-level correlation depend on the boundaries used. Districts and tracts already give very different answers to H1; other zonings would give others.
-- **Ecological inference.** Income is a tract median and scores are tract means. The results describe places, not the residents of those places or the people walking their streets. ACS margins of error are large for some tracts.
-- **Reporting vs reality.** The H3a controls hold only a few measured street features fixed. Because crime and crash records also follow income after controls, the test cannot fully separate real differences from reporting.
-- **No sound or canopy data.** Quiet is built only from complaints, and Nature only from street trees and park adjacency. No noise sensors or tree-canopy raster entered any score, and no walker has rated these streets.
-- **Validation is thin.** Only 36 DOT count sites observe footfall, and they sit on busy corridors.
-- **Time windows differ:** 311 covers 12 months, crashes 3 years, and the tree inventory and OSM are snapshots.
-
-## 6. Tools
-
-- Python 3 (pandas, GeoPandas, Shapely, SciPy, NumPy, Matplotlib) and Jupyter.
-- MapLibre GL JS for the web map; the charts are hand-built SVG.
-- Claude (Anthropic) was used as a coding assistant for the analysis notebook, the web page and this report. All figures are produced by the code in this repository.
-
-## Appendix: code
-
-The full analysis code, with its printed outputs, follows (`analysis/ym3178_methodology.ipynb`). The upstream pipeline is in `code/` (see `code/README.md`).
+**References.** Benjamini, Y. & Hochberg, Y. (1995). Controlling the false discovery rate. *Journal of the Royal Statistical Society B*, 57(1), 289–300. · Boeing, G. (2017). OSMnx: New methods for acquiring, constructing, analyzing, and visualizing complex street networks. *Computers, Environment and Urban Systems*, 65, 126–139. · Spearman, C. (1904). The proof and measurement of association between two things. *American Journal of Psychology*, 15(1), 72–101. · NYC DOT (n.d.). *Bi-Annual Pedestrian Counts: readme*. nyc.gov/html/dot/downloads/pdf/bi-annual-ped-count-readme.pdf.

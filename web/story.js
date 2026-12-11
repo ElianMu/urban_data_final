@@ -311,8 +311,8 @@ const SLIDES = [
     txt: () => `<p><b>Partly.</b> Built-environment data reflects real walking; listings do not. STROLLANE should lean on built data and flag listing-based scores as unverified.</p><p><b>Limits:</b> only ${P.ped_sites} sites, mostly busy streets; counts measure how many walk, not how it feels; other qualities (trees, quiet, safety) have no ground truth yet.</p><p><b>Next:</b> rebuild Vibrancy from activity data (MTA subway ridership), not shop listings; test the other qualities with user ratings; then Brooklyn and Queens.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · elianmu.github.io/urban_data_final</p>`,
     notes: () => `So, can city data reflect real walking? Partly. Data on what is built, like subway entrances, does. Listings of shops and venues do not. For STROLLANE, that means leaning on built data and marking listing-based scores as not yet verified. The limits: only ${P.ped_sites} count sites, mostly on busy streets; a count measures how many people walk, not how it feels; and the other qualities, like trees, quiet and safety, have no real-world data to test yet. Next, I will rebuild the vibrancy score from activity data, subway ridership, instead of shop listings; collect ratings from app users to test the other qualities; and then extend to Brooklyn and Queens. Thank you.` }
 ];
-let STEPS = DECK ? SLIDES.map(d => ({ ...ALL[d.i], ...d, chips: false, legend: d.legend || ALL[d.i].legend,
-  num: d.num !== undefined ? d.num : ALL[d.i].num, dim: d.dim !== undefined ? d.dim : ALL[d.i].dim })) : ALL;
+let STEPS = SLIDES.map(d => ({ ...ALL[d.i], ...d, chips: false, legend: d.legend || ALL[d.i].legend,
+  num: d.num !== undefined ? d.num : ALL[d.i].num, dim: d.dim !== undefined ? d.dim : ALL[d.i].dim }));  // both pages tell the proof-of-concept story
 function ctlRows(kind) {
   const NM = { noise_k: 'Noise complaints', crime_k: 'Crime reports', crash_k: 'Crashes' };
   return Object.entries(H3.controls).map(([k, c]) => ({ key: k, label: NM[k], v: c[kind], vt: sgn(c[kind]), col: PK }));

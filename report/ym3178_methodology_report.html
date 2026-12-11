@@ -7,657 +7,633 @@ figure{margin:10pt 0;text-align:center} figure img{width:100%} figcaption{font-s
 pre{white-space:pre-wrap;word-break:break-word;font-family:Menlo,monospace;font-size:7.2pt;line-height:1.35;margin:4pt 0;padding:6pt 8pt;border-radius:4pt}
 pre.code{background:#f6f5f1;border-left:3px solid #1f6b4f} pre.out{background:#fff;border:1px solid #e6e3dc;color:#444}
 .cn{color:#1f6b4f;font-weight:600} .nbmd{font-size:9.2pt;margin-top:8pt} .nbmd h1{font-size:13pt} .nbmd h2{font-size:11pt}
-.appendix{page-break-before:always}</style></head><body><h1>Whose City Does Walking Data Describe? Methodology Report</h1>
+.appendix{page-break-before:always}</style></head><body><h1>Can City Data Reflect Real Walking? Methodology Report</h1>
 <p><strong>PLA6619 Urban Data · Term Project · Yizhang Mu (ym3178) · December 2026</strong></p>
-<p>Final deliverable: <code>ym3178_final_story.html</code> (interactive web page) · Code: <code>analysis/ym3178_methodology.ipynb</code> (all analysis for this project) and <code>code/</code> (the upstream STROLLANE pipeline that built the street data).</p>
-<h2>1. Question and hypotheses</h2>
-<p><strong>Research question.</strong> What can public data tell us about Manhattan's walking environment, and whose city does it describe?</p>
-<p><strong>Main hypothesis.</strong> Public data can describe walking quality street by street, but part of the city it draws comes from how the data was recorded, not from the street itself.</p>
-<p>The STROLLANE pipeline is used only as a data pipeline: it turns 17 public street datasets into 20 scored indicators and 12 walking qualities for each of 10,533 Manhattan street segments. Route recommendation, which the pipeline also supports, is not part of this study.</p>
+<p>Deliverable: the web presentation <code>ym3178_presentation.html</code> (link in <code>ym3178_website_link.docx</code>) · Code: <code>analysis/ym3178_final.ipynb</code> · Street data: the STROLLANE pipeline (github.com/ElianMu/strollane).</p>
+<h2>1. Context and path</h2>
+<p>STROLLANE, my capstone, scores every Manhattan street on twelve walking qualities and recommends routes. As agreed in the proposal feedback, this course project is its <strong>proof of concept</strong>: Manhattan only, judged on data extraction, cleaning and analysis.</p>
+<p>The project took several turns. My first questions asked whether open data described <em>walking experience</em> or <em>whose city</em> it described. Neither could be tested: experience is not recorded anywhere street by street, and comparing twelve scores built by my own rules with each other risks finding only my rules. The final question is narrower and testable because both sides are measured independently:</p>
+<p><strong>Research question.</strong> Can NYC city data reflect how people really walk on a street?</p>
+<p><strong>Main hypothesis.</strong> Partly: data on what is <em>built</em> can; data on what is only <em>listed</em> cannot.</p>
+<ul>
+<li><strong>H1 · Built.</strong> Subway entrances (feeding <em>Transit Connectivity</em>) track how many people walk on a street.</li>
+<li><strong>H2 · Listed.</strong> Mapped shops and venues (feeding <em>Urban Vibrancy</em>) do not.</li>
+</ul>
+<p>"How people walk" is measured as <strong>people per hour</strong>. It is how many walk, not how the walk feels.</p>
+<h2>2. Data extraction</h2>
+<p>Ground truth is the NYC DOT Bi-Annual Pedestrian Counts, the only observed footfall in the pipeline. It is never used in any score, so the test is not circular. The STROLLANE pipeline loaded 17 sources (Table 3) onto 10,533 street segments (1,033 km), cut from NYC LION centrelines with highways, ramps, bridges and ferry lines removed, in UTM 18N metres (EPSG:32618). For this project I re-extracted the two tables the tests depend on: the DOT counts (36 Manhattan sites, twelve periods over four rounds, October 2024 to May 2026) and the MTA subway entrances, downloaded again from the data.ny.gov API on 10 December 2026 (868 Manhattan records).</p>
+<h2>3. Data cleaning</h2>
+<p><strong>Counts.</strong> Period totals were divided by period length (weekday 7–9 AM: 2 h; weekday 4–7 PM: 3 h; Saturday 12–2 PM: 2 h). Zero or missing totals mean "not counted", so they are dropped, not read as zero people; all 36 sites had twelve valid periods. Each site's rate is the median of its periods, so one unusual day cannot dominate. Rates range from 341 to 5,464 people per hour (median 2,168).</p>
+<p><strong>Sites to streets.</strong> Each count is a mid-block screenline, so it was attached to the nearest segment within 30 m (largest snap 18.7 m), close enough to avoid cross streets. My recomputation reproduces the pipeline's stored value to within 0.0003 people per hour.</p>
+<p><strong>Entrances.</strong> Only entrances that allow entry were kept (840); 28 exit-only stairs were dropped because they bring no one onto a street. No coordinates were missing; 10 duplicate coordinates were kept and counted, since two stairs can share a geocoded point. Counting entrances within 400 m reproduces the pipeline on 10,527 of 10,533 segments and on all 36 test sites.</p>
+<p><strong>Pipeline cleaning</strong> (upstream, summarised because it shaped every score): the tree inventory's "full" records include 11,703 dead and 4,401 unknown trees; NYPD complaint dates reach back to the year 1010, so 406 rows were rejected and 4 reports dated before their incident quarantined; 11 % of segments have no roadway width and are scored on what exists, never as zero.</p>
+<h2>4. Analysis</h2>
+<p>Each predictor was ranked against people per hour with <strong>Spearman's ρ</strong>. Ranks suit skewed counts and need no straight-line assumption. With only 36 sites, every ρ carries a <strong>permutation p</strong> (10,000 shuffles of the counts) and a <strong>bootstrap 95 % interval</strong> (10,000 resamples of the sites), with a fixed seed so results reproduce.</p>
 <table>
 <thead>
 <tr>
-<th></th>
 <th>Hypothesis</th>
-<th>Test</th>
+<th>Predictor</th>
+<th>ρ</th>
+<th>permutation p</th>
+<th>95 % interval</th>
 <th>Result</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>H1 · Space</td>
-<td>Walking quality comes in patches of a few blocks, not whole neighbourhoods.</td>
-<td>η² for each quality between 12 community districts, between 310 census tracts, and between random groups of tract size</td>
-<td><strong>Supported in its reworded form.</strong> Districts explain 5–31 % of the variation, tracts 27–87 %, random groups about 3 %. The original wording, "differs street by street, not by neighbourhood", was disproved at tract scale.</td>
+<td>H1 · Built</td>
+<td>Subway entrances within 400 m</td>
+<td>+0.447</td>
+<td>0.0055</td>
+<td>+0.09 to +0.73</td>
+<td>supported</td>
 </tr>
 <tr>
-<td>H2 · Society</td>
-<td>Higher-income tracts score higher on walking quality.</td>
-<td>Spearman ρ between tract median income and the tract mean of each quality (294 tracts), Benjamini–Hochberg correction; the same test for each raw indicator</td>
-<td><strong>Partly supported.</strong> 6 of 12 qualities rise with income (q &lt; 0.05), led by Architecture (ρ = +0.43). Mapped and designated features follow income; the built street features tested do not.</td>
-</tr>
-<tr>
-<td>H3 · Data</td>
-<td>Indicators built from complaints or records reflect who records them, not only the street.</td>
-<td>(a) complaint counts vs income with activity and density held fixed; (b) vibrancy score vs observed pedestrian counts; (c) recorded trees on park streets</td>
-<td><strong>Supported, with a caveat.</strong> Noise complaints fall with income after controls (β = −0.54), but crime and crash reports do too, so the test cannot fully separate reporting from real difference. Vibrancy does not track footfall (ρ = −0.02); subway entrances do (ρ = +0.45). 75 % of park streets record zero trees.</td>
+<td>H2 · Listed</td>
+<td>Vibrancy index, OSM places within 150 m</td>
+<td>−0.022</td>
+<td>0.896</td>
+<td>−0.40 to +0.35</td>
+<td>supported</td>
 </tr>
 </tbody>
 </table>
-<h2>2. Data sources</h2>
-<p>Street-level sources were downloaded by the STROLLANE pipeline between 23 October and 10 November 2026. Retrieval dates and record counts are taken from the build manifest (<code>src/data/dimensions/manhattan/manifest.json</code>); 17 of its 18 specified sources were acquired; OpenStreetMap places and the OSM walking network count as two of them (item 5). Records are for Manhattan unless stated otherwise.</p>
-<ol>
-<li>NYC Department of City Planning. <em>NYC Street Centerline (LION)</em>. NYC Open Data, https://data.cityofnewyork.us/d/inkn-q76z. Retrieved 2026-10-23. 13,306 records read, 10,533 walkable segments kept; highways, bridges, tunnels, ramps and ferry lines excluded.</li>
-<li>NYC Landmarks Preservation Commission. <em>Individual Landmark Lots</em>. ArcGIS FeatureServer <code>Ind_Landmark_Lots_POLY</code>. Retrieved 2026-10-23. 995 lots.</li>
-<li>NYC Department of Parks &amp; Recreation. <em>Forestry Tree Points</em>. NYC Open Data, https://data.cityofnewyork.us/d/hn5i-inap. Retrieved 2026-10-23. 174,207 trees (<code>tpstructure = 'Full'</code>).</li>
-<li>NYC Department of Parks &amp; Recreation. <em>Parks Properties</em>. NYC Open Data, https://data.cityofnewyork.us/d/enfh-gkve. Retrieved 2026-10-23. 396 properties.</li>
-<li>OpenStreetMap contributors. <em>OpenStreetMap</em>: places via the Overpass API (76,712 amenity, shop, tourism, leisure and historic features) and the walking network via OSMnx (122,092 Manhattan edges). © OpenStreetMap contributors, ODbL. Retrieved 2026-10-23.</li>
-<li>NYC 311. <em>311 Service Requests from 2010 to Present</em>, complaint types beginning with "Noise". NYC Open Data, https://data.cityofnewyork.us/d/erm2-nwe9. Window 2025-10-23 to 2026-10-23. 177,034 requests.</li>
-<li>NYC Office of Technology and Innovation. <em>NYC Planimetric Database: Sidewalk</em>. NYC Open Data, https://data.cityofnewyork.us/d/52n9-sdep. Retrieved 2026-10-23. 9,730 polygons.</li>
-<li>NYC Department of Transportation. <em>Seating Locations</em>. NYC Open Data, https://data.cityofnewyork.us/d/esmy-s8q5. Retrieved 2026-10-24. 1,194 locations.</li>
-<li>NYC Department of Transportation. <em>Pedestrian Ramp Locations</em>. NYC Open Data, https://data.cityofnewyork.us/d/ufzp-rrqu. 23,668 ramps.</li>
-<li>NYC Department of Transportation. <em>Bi-Annual Pedestrian Counts</em>. NYC Open Data, https://data.cityofnewyork.us/d/cqsj-cfgu. Retrieved 2026-11-10. 36 Manhattan locations. <strong>Used only for validation (H3b).</strong></li>
-<li>NYPD. <em>Motor Vehicle Collisions – Crashes</em>. NYC Open Data, https://data.cityofnewyork.us/d/h9gi-nx95. Window 2023-10-24 to 2026-10-23, pedestrian injured or killed. 4,204 crashes.</li>
-<li>NYPD. <em>NYPD Complaint Data Historic</em> (qgea-i56i) and <em>Current Year to Date</em> (5uac-w243). NYC Open Data. Felonies and misdemeanours. Retrieved 2026-10-24. 171,188 complaints.</li>
-<li>NYC Department of City Planning. <em>Waterfront Public Access Areas</em>. NYC Open Data, https://data.cityofnewyork.us/d/388s-pnvc. Open or partially open. 42 areas.</li>
-<li>NYC Office of Technology and Innovation. <em>NYC Planimetric Database: Hydrography</em>. NYC Open Data, https://data.cityofnewyork.us/d/pjs3-c3z5. Rivers, bays and channels. 86 features.</li>
-<li>NYC DOHMH. <em>NYC Community Air Survey, annual NO₂</em>. NYC Open Data, https://data.cityofnewyork.us/d/c3uy-2p5r. Context only; not scored.</li>
-<li>Metropolitan Transportation Authority. <em>MTA Subway Entrances and Exits: 2024</em>. data.ny.gov, https://data.ny.gov/d/i9wp-a4ja. Entry allowed. 840 entrances.</li>
-<li>U.S. Census Bureau. <em>American Community Survey 2020–2024 5-year estimates</em>, table <strong>B19013</strong> (median household income), New York County census tracts. Retrieved 2026-12-10 via the Census Reporter API (https://api.censusreporter.org), release <code>acs2024_5yr</code>. 310 tracts, 298 with an estimate. File: <code>data/external/acs2024_5yr_B19013_manhattan_tracts.json</code>.</li>
-<li>U.S. Census Bureau. <em>American Community Survey 2020–2024 5-year estimates</em>, table <strong>B01003</strong> (total population), New York County census tracts. Retrieved 2026-12-10 via the Census Reporter API, release <code>acs2024_5yr</code>. 310 tracts, 304 with a non-zero population. File: <code>data/external/acs2024_5yr_B01003_manhattan_tracts.json</code>. Used for residential density in H3a.</li>
-<li>U.S. Census Bureau. <em>2023 Cartographic Boundary File, Census Tracts, New York (cb_2023_36_tract_500k)</em>. https://www2.census.gov/geo/tiger/GENZ2023/shp/. Retrieved 2026-12-10. File: <code>data/external/cb_2023_36_tract_500k.zip</code>.</li>
-</ol>
-<p>Basemap tiles on the web page: © OpenStreetMap contributors © CARTO.</p>
-<p>Specified but <strong>not acquired</strong>: the 2021 NYC land-cover raster (TNC / UVM; tree canopy and impervious surface). These two indicators are N/A everywhere and never enter a score.</p>
-<h2>3. How the street scores were built (upstream pipeline, <code>code/street_scores/</code>)</h2>
-<ol>
-<li><strong>Spatial unit.</strong> Each walkable LION segment, projected to EPSG:32618 (metres).</li>
-<li>
-<p><strong>Indicators.</strong> 22 indicators were computed along each segment, sampled every 20–40 m along the centreline; 20 are scored and 2 (DOT pedestrian counts, NO₂) are kept for validation or context:</p>
-<ul>
-<li>distance-decay (Gaussian) proximity to landmarks, cultural venues, food and retail places, and scenic places;</li>
-<li>tree density within 30 m, using an 80 m minimum length;</li>
-<li>share of sample points inside parks or sidewalks;</li>
-<li>network walking distance to seating, the waterfront and subway entrances;</li>
-<li>intensity of complaints and crashes within 150 m;</li>
-<li>roadway width, junction counts, route directness, distance to highways.</li>
-</ul>
-<p>Method, unit and direction for each indicator are in <code>code/street_scores/spec.py</code>.</p>
-</li>
-<li>
-<p><strong>Percentiles.</strong> Each indicator is ranked 0–100 among all segments of Manhattan, Brooklyn and western Queens together (77,349 segments). Ties take the lowest rank, and indicators where lower is better are reversed. A missing value stays missing and is never 0.</p>
-</li>
-<li><strong>Qualities.</strong> Each of the 12 qualities is the equal-weight mean of its available indicator percentiles.</li>
-<li><strong>Tests.</strong> 19 unit tests pass (<code>src/data/dimensions/test_report.txt</code>), including recomputing the exported scores from the indicator file and an independent brute-force check of the landmark indicator.</li>
-</ol>
-<h2>4. Analysis for this project (<code>analysis/ym3178_methodology.ipynb</code>)</h2>
-<p>All numbers on the web page and the slides come from this notebook, which writes <code>web/data/*.json</code> and <code>analysis/ym3178_results.json</code>. The page reads those files and contains no hard-coded results.</p>
-<p><strong>§2 Join to census tracts.</strong> Each segment's midpoint is assigned to the census tract that contains it (10,507 of 10,533 matched; the other 26 midpoints fall outside every tract polygon). Residential density = B01003 population ÷ tract land area (km²).</p>
-<p><strong>§3 H1, space.</strong></p>
-<ul>
-<li>η² = Σ nₖ(x̄ₖ − x̄)² / Σ(xᵢ − x̄)², the between-group share of segment-level variance, for each quality.</li>
-<li>Groupings: 12 community districts (10,049 segments with a district); 310 census tracts (10,507 segments); and a null in which tract labels are shuffled across segments, keeping tract sizes (20 shuffles, seed 42).</li>
-<li>Results: districts 5–31 %, tracts 27–87 %, random groups about 3 % for every quality. Patchiest at tract scale: Nature 27 %, Spatial Comfort 42 %, Quiet &amp; Relax 42 %. Most tract-bound: Environment 87 %, which is driven by distance to highways.</li>
-<li>Reading: big districts are mixed inside, but quality clusters at the scale of a few blocks, far above chance.</li>
-</ul>
-<p><strong>§4 H2, society.</strong></p>
-<ul>
-<li>Tracts with ≥ 5 segments, an income estimate and residents: 294. Quintile median incomes: $39,000, $74,000, $121,000, $162,000, $207,000.</li>
-<li>Spearman ρ between median income and each tract-mean quality; Benjamini–Hochberg q across the 12 tests. Gap = mean of the richest 20 % of tracts minus the poorest 20 %.</li>
-</ul>
+<p><em>Table 1. The two tests (notebook §4, Figures 2–3).</em></p>
+<p><strong>Robustness</strong> (Table 2). H1 holds at 200 m and weakens at 800 m, as expected when entrances a ten-minute walk away count as "nearby". H2 is not hidden by mixing count with variety: neither half relates to footfall.</p>
 <table>
 <thead>
 <tr>
-<th>Quality</th>
+<th>Variant</th>
 <th>ρ</th>
-<th>q</th>
-<th>Gap (points)</th>
+<th>permutation p</th>
+<th>95 % interval</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Architecture</td>
-<td>+0.43</td>
-<td>&lt; 0.001</td>
-<td>+22.2</td>
+<td>Subway entrances within 200 m</td>
+<td>+0.426</td>
+<td>0.0085</td>
+<td>+0.09 to +0.72</td>
 </tr>
 <tr>
-<td>Urban Vibrancy</td>
-<td>+0.35</td>
-<td>&lt; 0.001</td>
-<td>+11.9</td>
+<td>Subway entrances within 800 m</td>
+<td>+0.327</td>
+<td>0.050</td>
+<td>−0.05 to +0.62</td>
 </tr>
 <tr>
-<td>Food &amp; Retail</td>
-<td>+0.33</td>
-<td>&lt; 0.001</td>
-<td>+15.9</td>
+<td>OSM place count only</td>
+<td>−0.069</td>
+<td>0.694</td>
+<td>−0.39 to +0.25</td>
 </tr>
 <tr>
-<td>Culture</td>
-<td>+0.31</td>
-<td>&lt; 0.001</td>
-<td>+19.1</td>
-</tr>
-<tr>
-<td>Transit Connectivity</td>
-<td>+0.24</td>
-<td>&lt; 0.001</td>
-<td>+9.8</td>
-</tr>
-<tr>
-<td>Quiet &amp; Relax</td>
-<td>+0.23</td>
-<td>&lt; 0.001</td>
-<td>+6.9</td>
-</tr>
-<tr>
-<td>Environment</td>
-<td>+0.10</td>
-<td>0.14</td>
-<td>+7.4</td>
-</tr>
-<tr>
-<td>Scenic &amp; Visual</td>
-<td>+0.10</td>
-<td>0.14</td>
-<td>+4.4</td>
-</tr>
-<tr>
-<td>Walkability</td>
-<td>+0.09</td>
-<td>0.19</td>
-<td>+4.3</td>
-</tr>
-<tr>
-<td>Access &amp; Safety</td>
-<td>+0.04</td>
-<td>0.44</td>
-<td>+4.1</td>
-</tr>
-<tr>
-<td>Nature</td>
-<td>−0.06</td>
-<td>0.32</td>
-<td>−0.9</td>
-</tr>
-<tr>
-<td>Spatial Comfort</td>
-<td>−0.07</td>
-<td>0.31</td>
-<td>−0.8</td>
+<td>OSM place variety only</td>
+<td>+0.036</td>
+<td>0.841</td>
+<td>−0.31 to +0.40</td>
 </tr>
 </tbody>
 </table>
+<p><em>Table 2. Robustness checks (notebook §4b).</em></p>
+<p><strong>Whole qualities.</strong> The same test on all twelve STROLLANE quality scores, Benjamini–Hochberg corrected, confirms the pattern: Transit Connectivity ρ = +0.489 (corrected p = 0.015), Urban Vibrancy ρ = −0.028 (0.87). One untested quality stands out: Access &amp; Safety, ρ = −0.684 (0.0001). Crash and crime reports pile up where people are, so busy streets score as "unsafe". Like H2, this shows records following people rather than describing the street (Figure 4). It is reported as context, not a finding.</p>
+<h2>5. Results and use</h2>
+<p>The main hypothesis holds: city data reflects real walking <strong>partly</strong>. Built infrastructure tracks footfall; listings do not. For STROLLANE, this means relying on built data and rebuilding Urban Vibrancy from activity data such as MTA hourly subway ridership, which records people rather than shops.</p>
+<p>The proposal feedback asked four questions. <strong>Landmarks:</strong> designated LPC individual landmark lots only (995), historic districts excluded. <strong>Trees:</strong> Forestry street-tree points, assigned to the nearest segment within 30 m (trees per km). Park woodland is not in the inventory, and the 2021 canopy raster was not acquired. <strong>Network analysis:</strong> distances to seats, water and subway are computed once on the OSMnx walking graph (122,092 edges), so routing only re-ranks candidates. <strong>Interactive map:</strong> the web presentation's animated street map and hover scatterplots; STROLLANE's Map Mode is the capstone version.</p>
+<figure><img src="../figures/ym3178_fig1_count_sites.png" style="max-width:55%"><figcaption>Figure 1. The 36 NYC DOT pedestrian count sites (colour = people per hour) and the 840 entry-allowed subway entrances (notebook §5).</figcaption></figure>
+<figure><img src="../figures/ym3178_fig2_h1_subway.png" style="max-width:72%"><figcaption>Figure 2. H1: subway entrances within 400 m vs people per hour at the 36 sites.</figcaption></figure>
+<figure><img src="../figures/ym3178_fig3_h2_vibrancy.png" style="max-width:72%"><figcaption>Figure 3. H2: vibrancy index (OpenStreetMap places within 150 m) vs people per hour.</figcaption></figure>
+<figure><img src="../figures/ym3178_fig4_all_qualities.png" style="max-width:72%"><figcaption>Figure 4. Spearman ρ of all twelve STROLLANE qualities with people counted; pink = the two tested.</figcaption></figure>
+<h2>6. Limitations</h2>
 <ul>
-<li>Indicator level: mapped or designated features follow income (landmark lots ρ = +0.40, OSM food places +0.38, vibrancy index +0.36, cultural venues +0.31). The built street features tested do not: street width +0.05, sidewalk share −0.02, distance to seating +0.04, junctions +0.02, street trees +0.03 (all p &gt; 0.3). One built feature is an exception: curb-ramp coverage rises with income (ρ = +0.19, p = 0.001).</li>
+<li><strong>Thirty-six sites</strong>, chosen by DOT on busy corridors, so quiet residential streets are absent. That is enough to detect H1, not to rule out a weak H2 effect.</li>
+<li><strong>Counts are not experience.</strong> Ten qualities (trees, quiet, safety …) have no street-level ground truth; the next step is ratings from app users.</li>
+<li><strong>No re-fitting on these sites.</strong> Trying predictors until one matches these counts would overfit; a rebuilt Vibrancy must be tested on new rounds or ratings.</li>
+<li><strong>Manhattan only</strong>, as scoped.</li>
 </ul>
-<p><strong>§5 H3, data.</strong></p>
-<ul>
-<li><strong>(a) Reporting test.</strong> Rank regression on the 294 tracts (all variables rank-standardized): indicator ~ log income + vibrancy index + food places + road width + distance to a highway + subway entrances + residential density. The income coefficient β is compared with the raw Spearman ρ.</li>
-</ul>
+<h2>Data sources and tools</h2>
 <table>
 <thead>
 <tr>
-<th>Indicator</th>
-<th>ρ with income, raw</th>
-<th>β, controls held fixed</th>
-<th>p</th>
-<th>R²</th>
+<th>Source</th>
+<th>Publisher</th>
+<th>Link</th>
+<th>Retrieved</th>
+<th>Records</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Noise complaints</td>
-<td>−0.45</td>
-<td>−0.54</td>
-<td>6 × 10⁻²⁴</td>
-<td>0.44</td>
+<td>Bi-Annual Pedestrian Counts</td>
+<td>NYC DOT</td>
+<td>data.cityofnewyork.us/d/cqsj-cfgu</td>
+<td>2026-11-10</td>
+<td>36</td>
 </tr>
 <tr>
-<td>Crime reports</td>
-<td>−0.19</td>
-<td>−0.46</td>
-<td>3 × 10⁻²⁰</td>
-<td>0.50</td>
+<td>Subway Entrances and Exits: 2024</td>
+<td>MTA</td>
+<td>data.ny.gov/d/i9wp-a4ja</td>
+<td>2026-12-10</td>
+<td>868 (840 entry)</td>
 </tr>
 <tr>
-<td>Pedestrian-injury crashes</td>
-<td>+0.03</td>
-<td>−0.22</td>
-<td>9 × 10⁻⁶</td>
-<td>0.42</td>
+<td>Street Centerline (LION)</td>
+<td>NYC DCP</td>
+<td>data.cityofnewyork.us/d/inkn-q76z</td>
+<td>2026-10-23</td>
+<td>10,533 segments</td>
+</tr>
+<tr>
+<td>Points of interest; pedestrian network</td>
+<td>OpenStreetMap contributors (ODbL), via Overpass API and OSMnx</td>
+<td>openstreetmap.org</td>
+<td>2026-10-23</td>
+<td>76,712 places; 122,092 edges</td>
+</tr>
+<tr>
+<td>Forestry Tree Points</td>
+<td>NYC Parks</td>
+<td>data.cityofnewyork.us/d/hn5i-inap</td>
+<td>2026-10-23</td>
+<td>174,207</td>
+</tr>
+<tr>
+<td>Parks Properties</td>
+<td>NYC Parks</td>
+<td>data.cityofnewyork.us/d/enfh-gkve</td>
+<td>2026-10-23</td>
+<td>396</td>
+</tr>
+<tr>
+<td>Individual Landmark Lots</td>
+<td>NYC LPC</td>
+<td>LPC ArcGIS FeatureServer Ind_Landmark_Lots_POLY</td>
+<td>2026-10-23</td>
+<td>995</td>
+</tr>
+<tr>
+<td>311 Service Requests (noise)</td>
+<td>NYC 311</td>
+<td>data.cityofnewyork.us/d/erm2-nwe9</td>
+<td>2026-10-23</td>
+<td>177,034</td>
+</tr>
+<tr>
+<td>Planimetric Sidewalk; Hydrography</td>
+<td>NYC OTI</td>
+<td>data.cityofnewyork.us/d/52n9-sdep; /d/pjs3-c3z5</td>
+<td>2026-10-23/24</td>
+<td>9,730; 86</td>
+</tr>
+<tr>
+<td>Seating Locations; Pedestrian Ramps</td>
+<td>NYC DOT</td>
+<td>data.cityofnewyork.us/d/esmy-s8q5; /d/ufzp-rrqu</td>
+<td>2026-10-24</td>
+<td>1,194; 23,668</td>
+</tr>
+<tr>
+<td>Motor Vehicle Collisions — Crashes</td>
+<td>NYPD</td>
+<td>data.cityofnewyork.us/d/h9gi-nx95</td>
+<td>2026-10-23</td>
+<td>4,204</td>
+</tr>
+<tr>
+<td>Complaint Data Historic + YTD</td>
+<td>NYPD</td>
+<td>data.cityofnewyork.us/d/qgea-i56i; /d/5uac-w243</td>
+<td>2026-10-24</td>
+<td>171,188</td>
+</tr>
+<tr>
+<td>Waterfront Public Access Areas</td>
+<td>NYC DCP</td>
+<td>data.cityofnewyork.us/d/388s-pnvc</td>
+<td>2026-10-24</td>
+<td>42</td>
+</tr>
+<tr>
+<td>NYCCAS annual NO₂ (context only)</td>
+<td>NYC DOHMH</td>
+<td>data.cityofnewyork.us/d/c3uy-2p5r</td>
+<td>2026-11-10</td>
+<td>12</td>
+</tr>
+<tr>
+<td>Land Cover 2021 (not acquired)</td>
+<td>TNC / UVM</td>
+<td>data.cityofnewyork.us/d/he6d-2qns</td>
+<td>—</td>
+<td>—</td>
 </tr>
 </tbody>
 </table>
-<p>Noise complaints are more common in poorer tracts than their street activity and density predict. But crime and crash records show the same pattern once the controls are in, so this test cannot fully separate a real difference from a difference in reporting. Noise is the strongest case, not a proof.</p>
-<ul>
-<li><strong>(b) Foot-traffic truth.</strong> Spearman ρ between DOT people-per-hour and each indicator at the 36 count sites: vibrancy index −0.02, OSM food places +0.05, subway entrances +0.45 (p = 0.006). The vibrancy score describes where places are mapped, not where people walk.</li>
-<li><strong>(c) Trees.</strong> Of the 410 segments lying ≥ 90 % inside parks, 307 (75 %) record zero trees; their median Nature score is 49.4. The Forestry inventory records street trees, not park woodland.</li>
-</ul>
-<figure><img src="../figures/ym3178_h1_eta2.png"><figcaption>Figure 1. H1: share of each quality's variation between community districts, between census tracts, and between random groups of tract size (notebook §3).</figcaption></figure>
-<figure><img src="../figures/ym3178_h2_income_rho.png"><figcaption>Figure 2. H2: Spearman ρ between tract median income and each quality; teal = significant after Benjamini–Hochberg correction (notebook §4).</figcaption></figure>
-<h2>5. Limits: what the data cannot say</h2>
-<ul>
-<li><strong>Modifiable areal unit problem (MAUP).</strong> η² and every tract-level correlation depend on the boundaries used. Districts and tracts already give very different answers to H1; other zonings would give others.</li>
-<li><strong>Ecological inference.</strong> Income is a tract median and scores are tract means. The results describe places, not the residents of those places or the people walking their streets. ACS margins of error are large for some tracts.</li>
-<li><strong>Reporting vs reality.</strong> The H3a controls hold only a few measured street features fixed. Because crime and crash records also follow income after controls, the test cannot fully separate real differences from reporting.</li>
-<li><strong>No sound or canopy data.</strong> Quiet is built only from complaints, and Nature only from street trees and park adjacency. No noise sensors or tree-canopy raster entered any score, and no walker has rated these streets.</li>
-<li><strong>Validation is thin.</strong> Only 36 DOT count sites observe footfall, and they sit on busy corridors.</li>
-<li><strong>Time windows differ:</strong> 311 covers 12 months, crashes 3 years, and the tree inventory and OSM are snapshots.</li>
-</ul>
-<h2>6. Tools</h2>
-<ul>
-<li>Python 3 (pandas, GeoPandas, Shapely, SciPy, NumPy, Matplotlib) and Jupyter.</li>
-<li>MapLibre GL JS for the web map; the charts are hand-built SVG.</li>
-<li>Claude (Anthropic) was used as a coding assistant for the analysis notebook, the web page and this report. All figures are produced by the code in this repository.</li>
-</ul>
-<h2>Appendix: code</h2>
-<p>The full analysis code, with its printed outputs, follows (<code>analysis/ym3178_methodology.ipynb</code>). The upstream pipeline is in <code>code/</code> (see <code>code/README.md</code>).</p>
-<div class="appendix"><h2>Appendix A · analysis/ym3178_methodology.ipynb (executed)</h2>
-<div class="nbmd"><h1>Whose City Does Walking Data Describe? — methodology notebook</h1>
+<p><em>Table 3. Every source in the pipeline manifest, with the two re-extracted here listed first.</em></p>
+<p><strong>Tools.</strong> Python 3 with pandas, GeoPandas and Shapely (spatial joins, 30 m and 400 m queries in EPSG:32618), SciPy (Spearman ρ, Benjamini–Hochberg), Matplotlib (Figures 1–4), OSMnx (walking graph; Boeing 2017), and D3 with canvas for the web presentation.</p>
+<p><strong>References.</strong> Benjamini, Y. &amp; Hochberg, Y. (1995). Controlling the false discovery rate. <em>Journal of the Royal Statistical Society B</em>, 57(1), 289–300. · Boeing, G. (2017). OSMnx: New methods for acquiring, constructing, analyzing, and visualizing complex street networks. <em>Computers, Environment and Urban Systems</em>, 65, 126–139. · Spearman, C. (1904). The proof and measurement of association between two things. <em>American Journal of Psychology</em>, 15(1), 72–101. · NYC DOT (n.d.). <em>Bi-Annual Pedestrian Counts: readme</em>. nyc.gov/html/dot/downloads/pdf/bi-annual-ped-count-readme.pdf.</p>
+<div class="appendix"><h2>Appendix A · analysis/ym3178_final.ipynb (executed)</h2>
+<div class="nbmd"><h1>Can City Data Reflect Real Walking? — a STROLLANE proof of concept for Manhattan</h1>
 <p><strong>PLA6619 Urban Data · Term Project · Yizhang Mu (ym3178)</strong></p>
-<p>This notebook holds every calculation behind the final deliverable (<code>ym3178_final_story.html</code>).
-It reads the street-level scores built by the STROLLANE data pipeline (github.com/ElianMu/strollane),
-which turns 18 public datasets into 20 scored indicators and 12 walking qualities for every
-Manhattan street segment. It adds two outside tables from the American Community Survey
-(median household income, B19013, and total population, B01003, by census tract), tests three
-hypotheses, and writes the small JSON files the interactive web page draws.</p>
-<p><strong>Research question.</strong> What can public data tell us about Manhattan's walking environment, and
-whose city does it describe?</p>
-<p><strong>Main hypothesis.</strong> Public data can describe walking quality street by street, but part of the
-city it draws comes from how the data was recorded, not from the street itself.</p>
+<p>STROLLANE (my capstone) scores every Manhattan street from NYC open data and recommends walking
+routes. This notebook is the proof of concept the instructor approved: Manhattan only, and graded
+on <strong>data extraction, cleaning and analysis</strong>. It asks whether the city data behind those scores
+matches what people actually do on the street.</p>
+<p><strong>Research question.</strong> Can NYC city data reflect how people really walk on a street?</p>
+<p><strong>Main hypothesis.</strong> Partly: data on what is <em>built</em> can; data on what is only <em>listed</em> cannot.</p>
 <table>
 <thead>
 <tr>
 <th>Hypothesis</th>
-<th>Test in this notebook</th>
+<th>City data (predictor)</th>
+<th>STROLLANE quality it feeds</th>
+<th>Test</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>H1 · Space.</strong> Walking quality comes in patches of a few blocks, not whole neighbourhoods.</td>
-<td>§3 · η² between 12 community districts vs between census tracts vs random groups of tract size</td>
+<td><strong>H1 · Built.</strong> Subway entrances track how many people walk on a street.</td>
+<td>MTA subway entrances that allow entry, within 400 m</td>
+<td>Transit Connectivity</td>
+<td>Spearman ρ vs DOT pedestrian counts, n = 36</td>
 </tr>
 <tr>
-<td><strong>H2 · Society.</strong> Higher-income tracts score higher on walking quality.</td>
-<td>§4 · Spearman ρ between tract median income and each quality, Benjamini–Hochberg correction; the same test for each raw indicator</td>
-</tr>
-<tr>
-<td><strong>H3 · Data.</strong> Indicators built from complaints or records reflect who records them, not only the street.</td>
-<td>§5 · (a) complaint counts vs income with street activity and density held fixed; (b) the vibrancy score vs observed pedestrian counts; (c) recorded trees on park streets</td>
+<td><strong>H2 · Listed.</strong> Mapped shops and venues do not.</td>
+<td>OpenStreetMap places within 150 m (number × variety)</td>
+<td>Urban Vibrancy</td>
+<td>same</td>
 </tr>
 </tbody>
 </table>
-<p>H1 as first written ("walking quality differs street by street, not by neighbourhood") was
-disproved at census-tract scale; §3 shows why it was reworded.</p>
-<p><strong>To run:</strong> set <code>STROLLANE_SRC</code> to the <code>src/</code> folder of a clone of github.com/ElianMu/strollane.</p></div>
-<pre class="code"><span class="cn">[1]</span> import json, os, pathlib, zipfile
+<p><strong>Ground truth.</strong> NYC DOT Bi-Annual Pedestrian Counts: people counted by hand at 36 Manhattan
+sites. They are the only observed footfall in the pipeline and are never used in any score, so they
+can test the scores without circularity.</p>
+<p><strong>What "real walking" means here.</strong> How many people walk on the street (people per hour). It is
+not how the walk feels: no open dataset records that street by street. This limit is stated again
+in §6.</p>
+<p><strong>To run:</strong> the street scores come from the STROLLANE pipeline (github.com/ElianMu/strollane). Set
+<code>STROLLANE_SRC</code> to the <code>src/</code> folder of a clone; the two raw tables this notebook cleans itself are
+saved in <code>data/external/</code>.</p></div>
+<pre class="code"><span class="cn">[1]</span> import json, os, pathlib, urllib.request
 import numpy as np
 import pandas as pd
 import geopandas as gpd
+import shapely
 from shapely.geometry import shape
 from scipy import stats
 import matplotlib
 matplotlib.use(&#x27;Agg&#x27;)
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 
 HERE = pathlib.Path.cwd()
-REPO = HERE if (HERE / &#x27;web&#x27;).exists() else HERE.parent
+REPO = HERE if (HERE / &#x27;web&#x27;).exists() else HERE.parent           # works from repo root or analysis/
 SRC = pathlib.Path(os.environ.get(&#x27;STROLLANE_SRC&#x27;, REPO.parent / &#x27;strollane-live&#x27; / &#x27;src&#x27;))
-WEB = REPO / &#x27;web&#x27; / &#x27;data&#x27;; FIG = REPO / &#x27;figures&#x27;; EXT = REPO / &#x27;data&#x27; / &#x27;external&#x27;
-for p in (WEB, FIG): p.mkdir(parents=True, exist_ok=True)
-assert (SRC / &#x27;data/dimensions/manhattan/segments.geojson&#x27;).exists(), SRC
-print(&#x27;STROLLANE source folder found:&#x27;, SRC.name)
-
-DIMS = [&#x27;Architecture&#x27;, &#x27;Nature&#x27;, &#x27;Culture&#x27;, &#x27;Quiet &amp; Relax&#x27;, &#x27;Spatial Comfort&#x27;, &#x27;Urban Vibrancy&#x27;,
-        &#x27;Food &amp; Retail&#x27;, &#x27;Scenic &amp; Visual&#x27;, &#x27;Walkability&#x27;, &#x27;Access &amp; Safety&#x27;, &#x27;Environment&#x27;, &#x27;Transit Connectivity&#x27;]
-DCOLS = [f&#x27;d{i}&#x27; for i in range(12)]
-
-def save(name, obj):
-    (WEB / name).write_text(json.dumps(obj, separators=(&#x27;,&#x27;, &#x27;:&#x27;), ensure_ascii=False))
-    print(f&#x27;wrote web/data/{name}  ({(WEB / name).stat().st_size / 1024:.0f} KB)&#x27;)</pre>
-<pre class="out">STROLLANE source folder found: src</pre>
-<div class="nbmd"><h2>1. Load the street segments</h2>
-<p>10,533 Manhattan street segments (NYC LION centerlines with highways, bridges, tunnels, ramps and
-ferry lines removed). Each carries 12 walking-quality scores. A score is a <strong>percentile rank
-(0–100) among all 77,349 segments of Manhattan, Brooklyn and western Queens</strong>: 50 = middle of that
-three-borough pool, not "50 % good". The raw indicator values and the community district of each
-segment come from <code>indicators.json</code>.</p></div>
+EXT = REPO / &#x27;data&#x27; / &#x27;external&#x27;; FIG = REPO / &#x27;figures&#x27;
+FIG.mkdir(exist_ok=True)
+M = &#x27;EPSG:32618&#x27;                                                  # UTM 18N: distances in metres
+PINK, GREY, INK = &#x27;#e8507a&#x27;, &#x27;#b9b9b9&#x27;, &#x27;#222222&#x27;
+rng = np.random.default_rng(6619)                                 # fixed seed: permutation / bootstrap are reproducible
+print(&#x27;STROLLANE source folder found:&#x27;, (SRC / &#x27;data/dimensions/manhattan/segments.geojson&#x27;).exists())</pre>
+<pre class="out">STROLLANE source folder found: True</pre>
+<div class="nbmd"><h2>1. Extraction</h2>
+<p>Three inputs, each cited with its retrieval date:</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Publisher</th>
+<th>ID / URL</th>
+<th>Retrieved</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bi-Annual Pedestrian Counts</td>
+<td>NYC DOT</td>
+<td>data.cityofnewyork.us/d/cqsj-cfgu</td>
+<td>2026-11-10</td>
+<td>ground truth</td>
+</tr>
+<tr>
+<td>Subway Entrances and Exits: 2024</td>
+<td>MTA</td>
+<td>data.ny.gov/d/i9wp-a4ja</td>
+<td>2026-12-10 (re-downloaded here)</td>
+<td>H1</td>
+</tr>
+<tr>
+<td>STROLLANE street segments, indicators and 12 qualities</td>
+<td>built from NYC LION, OpenStreetMap and 15 more sources</td>
+<td>manifest below</td>
+<td>build manifest</td>
+<td>H2, street geometry</td>
+</tr>
+</tbody>
+</table>
+<p><strong>1a. Street segments.</strong> 10,533 Manhattan segments (NYC LION centrelines without highways, ramps,
+bridges and ferry lines) with the raw indicators the pipeline computed.</p></div>
 <pre class="code"><span class="cn">[2]</span> seg = json.load(open(SRC / &#x27;data/dimensions/manhattan/segments.geojson&#x27;))
 ind = json.load(open(SRC / &#x27;data/dimensions/manhattan/indicators.json&#x27;))
 manifest = json.load(open(SRC / &#x27;data/dimensions/manhattan/manifest.json&#x27;))
-df = pd.DataFrame([f[&#x27;properties&#x27;] for f in seg[&#x27;features&#x27;]])
-raw = pd.DataFrame(ind[&#x27;raw&#x27;]); raw[&#x27;id&#x27;] = ind[&#x27;ids&#x27;]; raw[&#x27;cd&#x27;] = ind[&#x27;extras&#x27;][&#x27;cd&#x27;]
-df = df.merge(raw, on=&#x27;id&#x27;, how=&#x27;left&#x27;, validate=&#x27;one_to_one&#x27;)
-gdf = gpd.GeoDataFrame(df, geometry=[shape(f[&#x27;geometry&#x27;]) for f in seg[&#x27;features&#x27;]], crs=&#x27;EPSG:4326&#x27;)
-print(len(gdf), &#x27;segments;&#x27;, round(gdf[&#x27;length_m&#x27;].sum() / 1000), &#x27;km of street&#x27;)
-print(&#x27;segments without a community district (parks, islands, edges):&#x27;, gdf[&#x27;cd&#x27;].isna().sum())
-gdf[DCOLS].describe().round(1).rename(columns=dict(zip(DCOLS, DIMS))).T</pre>
-<pre class="out">10533 segments; 1033 km of street
-segments without a community district (parks, islands, edges): 484</pre>
-<pre class="out">                        count  mean   std   min   25%   50%   75%    max
-Architecture          10533.0  74.2  36.0   0.0  79.1  90.3  96.3  100.0
-Nature                10533.0  34.1  28.7   0.0   0.0  34.0  47.6   99.3
-Culture               10533.0  72.1  34.0   0.0  68.0  86.2  95.4  100.0
-Quiet &amp; Relax         10533.0  37.9  25.0   0.0  16.7  37.4  51.8  100.0
-Spatial Comfort       10533.0  48.6  15.3  11.3  38.4  51.2  60.4  100.0
-Urban Vibrancy        10533.0  77.3  23.0   0.0  67.2  85.0  94.6  100.0
-Food &amp; Retail         10533.0  65.5  34.0   0.0  51.8  77.1  93.2  100.0
-Scenic &amp; Visual       10533.0  77.7  18.0  25.4  75.2  83.1  89.8   99.9
-Walkability           10533.0  52.6  22.5   0.2  36.2  53.3  70.2   99.2
-Access &amp; Safety       10533.0  32.3  27.1   0.0  11.8  24.2  43.2  100.0
-Environment           10533.0  34.1  21.7   0.0  15.9  31.7  51.9   77.1
-Transit Connectivity  10533.0  69.5  28.0  15.1  32.0  81.6  90.8  100.0</pre>
-<div class="nbmd"><h3>Source catalog (from the pipeline manifest)</h3>
-<p>Retrieval dates and QA counts are copied from the build manifest so the report cites exactly
-what entered the scores.</p></div>
-<pre class="code"><span class="cn">[3]</span> src_rows = []
-for k, s in manifest[&#x27;sources&#x27;].items():
-    qa = s.get(&#x27;qa&#x27;) or {}
-    src_rows.append({&#x27;key&#x27;: k, &#x27;label&#x27;: s[&#x27;label&#x27;], &#x27;status&#x27;: s[&#x27;status&#x27;], &#x27;url&#x27;: s.get(&#x27;url&#x27;),
-                     &#x27;retrieved&#x27;: (qa.get(&#x27;file_retrieved_at&#x27;) or &#x27;&#x27;)[:10], &#x27;records_kept&#x27;: qa.get(&#x27;records_kept&#x27;)})
-sources = pd.DataFrame(src_rows)
-print(int((sources.status == &#x27;loaded&#x27;).sum()), &#x27;of&#x27;, len(sources), &#x27;sources loaded&#x27;)
-sources</pre>
-<pre class="out">17 of 18 sources loaded</pre>
-<pre class="out">                  key                                              label  \
-0                lion             NYC Street Centerline (LION) — NYC DCP   
-1                 lpc                       LPC Individual Landmark Lots   
-2               trees  NYC Parks Forestry Tree Points (structure = Full)   
-3               parks                               NYC Parks Properties   
-4       tnc_landcover  NYC Land Cover 2021 (6 in) — TNC / UVM Spatial...   
-5                 osm                OpenStreetMap POIs via Overpass API   
-6            osm_walk  OpenStreetMap pedestrian network (OSMnx walk g...   
-7               noise                  NYC 311 Service Requests — Noise*   
-8           sidewalks                 NYC Planimetric Database: Sidewalk   
-9             seating                          NYC DOT Seating Locations   
-10              ramps                  NYC DOT Pedestrian Ramp Locations   
-11         ped_counts                NYC DOT Bi-Annual Pedestrian Counts   
-12         collisions            NYPD Motor Vehicle Collisions — Crashes   
-13    nypd_complaints  NYPD Complaint Data Historic (qgea-i56i) + Cur...   
-14  waterfront_access              Waterfront Public Access Areas (WPAA)   
-15        hydrography              NYC Planimetric Database: Hydrography   
-16          dohmh_no2          NYC DOHMH Air Quality (NYCCAS annual NO₂)   
-17             subway  MTA Subway Entrances and Exits: 2024 (entry al...   
+streets = gpd.GeoDataFrame([f[&#x27;properties&#x27;] for f in seg[&#x27;features&#x27;]],
+                           geometry=[shape(f[&#x27;geometry&#x27;]) for f in seg[&#x27;features&#x27;]], crs=&#x27;EPSG:4326&#x27;).to_crs(M)
+raw = pd.DataFrame(ind[&#x27;raw&#x27;]); raw[&#x27;id&#x27;] = ind[&#x27;ids&#x27;]
+streets = streets.merge(raw[[&#x27;id&#x27;, &#x27;sub_n&#x27;, &#x27;vibr_idx&#x27;, &#x27;ped_flow_observed&#x27;]], on=&#x27;id&#x27;, how=&#x27;left&#x27;, validate=&#x27;one_to_one&#x27;)
+for k, e in ind[&#x27;extras&#x27;].items():                                # poi_n = place count, diversity_h = variety (0–1)
+    if k in (&#x27;poi_n&#x27;, &#x27;diversity_h&#x27;): streets[k] = e
+DIMS = [d[&#x27;label&#x27;] for d in manifest[&#x27;dimensions&#x27;]]
+print(len(streets), &#x27;segments ·&#x27;, round(streets.length.sum() / 1000), &#x27;km of street ·&#x27;, len(DIMS), &#x27;qualities&#x27;)
+pd.DataFrame([{&#x27;source&#x27;: k, &#x27;label&#x27;: s[&#x27;label&#x27;], &#x27;url&#x27;: s.get(&#x27;url&#x27;), &#x27;retrieved&#x27;: (s.get(&#x27;qa&#x27;) or {}).get(&#x27;file_retrieved_at&#x27;, &#x27;&#x27;)[:10],
+               &#x27;records kept&#x27;: (s.get(&#x27;qa&#x27;) or {}).get(&#x27;records_kept&#x27;)} for k, s in manifest[&#x27;sources&#x27;].items()
+              if k in (&#x27;lion&#x27;, &#x27;osm&#x27;, &#x27;subway&#x27;, &#x27;ped_counts&#x27;)])</pre>
+<pre class="out">10533 segments · 1033 km of street · 12 qualities</pre>
+<pre class="out">       source                                              label  \
+0        lion             NYC Street Centerline (LION) — NYC DCP   
+1         osm                OpenStreetMap POIs via Overpass API   
+2  ped_counts                NYC DOT Bi-Annual Pedestrian Counts   
+3      subway  MTA Subway Entrances and Exits: 2024 (entry al...   
 
-          status                                                url  \
-0         loaded          https://data.cityofnewyork.us/d/inkn-q76z   
-1         loaded  https://services5.arcgis.com/Oos4pNA2538iVFA1/...   
-2         loaded          https://data.cityofnewyork.us/d/hn5i-inap   
-3         loaded          https://data.cityofnewyork.us/d/enfh-gkve   
-4   not acquired          https://data.cityofnewyork.us/d/he6d-2qns   
-5         loaded                      https://www.openstreetmap.org   
-6         loaded                      https://www.openstreetmap.org   
-7         loaded          https://data.cityofnewyork.us/d/erm2-nwe9   
-8         loaded          https://data.cityofnewyork.us/d/52n9-sdep   
-9         loaded          https://data.cityofnewyork.us/d/esmy-s8q5   
-10        loaded          https://data.cityofnewyork.us/d/ufzp-rrqu   
-11        loaded          https://data.cityofnewyork.us/d/cqsj-cfgu   
-12        loaded          https://data.cityofnewyork.us/d/h9gi-nx95   
-13        loaded          https://data.cityofnewyork.us/d/qgea-i56i   
-14        loaded          https://data.cityofnewyork.us/d/388s-pnvc   
-15        loaded          https://data.cityofnewyork.us/d/pjs3-c3z5   
-16        loaded          https://data.cityofnewyork.us/d/c3uy-2p5r   
-17        loaded                    https://data.ny.gov/d/i9wp-a4ja   
+                                         url   retrieved  records kept  
+0  https://data.cityofnewyork.us/d/inkn-q76z  2026-10-23         10533  
+1              https://www.openstreetmap.org  2026-10-23         76712  
+2  https://data.cityofnewyork.us/d/cqsj-cfgu  2026-11-10            36  
+3            https://data.ny.gov/d/i9wp-a4ja  2026-10-23           840</pre>
+<div class="nbmd"><p><strong>1b. Pedestrian counts (raw).</strong> One row per count site; twelve period totals across four survey
+rounds (Oct 2024, May 2025, Oct 2025, May 2026), three periods each.</p></div>
+<pre class="code"><span class="cn">[3]</span> pc = json.load(open(EXT / &#x27;dot_bi_annual_ped_counts_manhattan.json&#x27;))
+cols = pc[&#x27;cols&#x27;]
+counts = pd.DataFrame([r[:7] + r[7:] for r in pc[&#x27;rows&#x27;]], columns=[&#x27;loc&#x27;, &#x27;street&#x27;, &#x27;from&#x27;, &#x27;to&#x27;, &#x27;mmr&#x27;, &#x27;lon&#x27;, &#x27;lat&#x27;] + cols)
+print(pc[&#x27;name&#x27;], &#x27;·&#x27;, pc[&#x27;publisher&#x27;], &#x27;·&#x27;, pc[&#x27;source_url&#x27;], &#x27;· retrieved&#x27;, pc[&#x27;retrieved_at&#x27;])
+print(&#x27;periods:&#x27;, {k: v[&#x27;label&#x27;] for k, v in pc[&#x27;periods&#x27;].items()})
+counts.head()</pre>
+<pre class="out">NYC DOT Bi-Annual Pedestrian Counts · NYC Department of Transportation · https://data.cityofnewyork.us/d/cqsj-cfgu · retrieved 2026-11-10
+periods: {&#x27;am&#x27;: &#x27;weekday 7–9 AM&#x27;, &#x27;pm&#x27;: &#x27;weekday 4–7 PM&#x27;, &#x27;md&#x27;: &#x27;Saturday 12–2 PM&#x27;}</pre>
+<pre class="out">   loc           street              from                    to mmr  \
+0   35     Broad Street     Beaver Street  South William Street   Y   
+1   36         Broadway     Morris Street        Exchange Place   Y   
+2   37         Broadway  West 63rd Street      West 64th Street   Y   
+3   38  Chambers Street     West Broadway      Greenwich Street   Y   
+4   39  Columbus Avenue  West 75th Street      West 76th Street   N   
 
-     retrieved  records_kept  
-0   2026-10-23       10533.0  
-1   2026-10-23         995.0  
-2   2026-10-23      174207.0  
-3   2026-10-23         396.0  
-4                        NaN  
-5   2026-10-23       76712.0  
-6   2026-10-23      122092.0  
-7   2026-10-23      177034.0  
-8   2026-10-23        9730.0  
-9   2026-10-24        1194.0  
-10                   23668.0  
-11  2026-11-10          36.0  
-12  2026-10-23        4204.0  
-13  2026-10-24      171188.0  
-14  2026-10-24          42.0  
-15  2026-10-24          86.0  
-16  2026-11-10          12.0  
-17  2026-10-23         840.0</pre>
-<div class="nbmd"><h2>2. Join every street to its census tract</h2>
-<p>Two ACS 2020–2024 5-year tables, retrieved through the Census Reporter API on 2026-12-10:
-<strong>B19013</strong> median household income and <strong>B01003</strong> total population. Tract shapes are the Census
-2023 cartographic boundary file. Each segment is assigned to the tract that contains its midpoint.
-Residential density = population ÷ land area (km²).</p></div>
-<pre class="code"><span class="cn">[4]</span> def acs(fn, table):
-    a = json.load(open(EXT / fn))
-    print(fn, &#x27;· release:&#x27;, a[&#x27;release&#x27;][&#x27;name&#x27;])
-    return pd.DataFrame([{&#x27;GEOID&#x27;: k.split(&#x27;US&#x27;)[1], table: v[table][&#x27;estimate&#x27;][table + &#x27;001&#x27;]} for k, v in a[&#x27;data&#x27;].items()])
-inc = acs(&#x27;acs2024_5yr_B19013_manhattan_tracts.json&#x27;, &#x27;B19013&#x27;).rename(columns={&#x27;B19013&#x27;: &#x27;income&#x27;})
-pop = acs(&#x27;acs2024_5yr_B01003_manhattan_tracts.json&#x27;, &#x27;B01003&#x27;).rename(columns={&#x27;B01003&#x27;: &#x27;pop&#x27;})
-tz = EXT / &#x27;tracts&#x27;
-if not (tz / &#x27;cb_2023_36_tract_500k.shp&#x27;).exists():
-    with zipfile.ZipFile(EXT / &#x27;cb_2023_36_tract_500k.zip&#x27;) as z: z.extractall(tz)
-tracts = gpd.read_file(tz / &#x27;cb_2023_36_tract_500k.shp&#x27;)
-tracts = tracts[tracts.COUNTYFP == &#x27;061&#x27;].to_crs(&#x27;EPSG:4326&#x27;).merge(inc, on=&#x27;GEOID&#x27;, how=&#x27;left&#x27;).merge(pop, on=&#x27;GEOID&#x27;, how=&#x27;left&#x27;)
-tracts[&#x27;density&#x27;] = tracts[&#x27;pop&#x27;] / (tracts[&#x27;ALAND&#x27;] / 1e6)  # residents per km² of land
+         lon        lat  oct24_am  oct24_md  oct24_pm  may25_am  may25_md  \
+0 -74.011557  40.704637      2547      1880      4775      2650      1423   
+1 -74.012862  40.706342      3368      6432      8641      3212      6149   
+2 -73.982197  40.771813      1915      4249      5566      1641      3409   
+3 -74.010093  40.715905      3239      2236      4939      5107      2478   
+4 -73.977136  40.779681      1498      3982      3732      1389      3955   
 
-mid = gdf.copy(); mid[&#x27;geometry&#x27;] = gdf.to_crs(&#x27;EPSG:32618&#x27;).geometry.interpolate(0.5, normalized=True).to_crs(&#x27;EPSG:4326&#x27;)
-j = gpd.sjoin(mid, tracts[[&#x27;GEOID&#x27;, &#x27;income&#x27;, &#x27;pop&#x27;, &#x27;density&#x27;, &#x27;geometry&#x27;]], how=&#x27;left&#x27;, predicate=&#x27;within&#x27;).drop_duplicates(&#x27;id&#x27;)
-gdf[&#x27;GEOID&#x27;] = j.set_index(&#x27;id&#x27;).loc[gdf[&#x27;id&#x27;], &#x27;GEOID&#x27;].values
-print(&#x27;segments in a community district:&#x27;, int(gdf.cd.notna().sum()), &#x27;· in a tract:&#x27;, int(gdf.GEOID.notna().sum()))</pre>
-<pre class="out">acs2024_5yr_B19013_manhattan_tracts.json · release: ACS 2024 5-year
-acs2024_5yr_B01003_manhattan_tracts.json · release: ACS 2024 5-year</pre>
-<pre class="out">segments in a community district: 10049 · in a tract: 10507</pre>
-<div class="nbmd"><h2>3. H1 — Space: neighbourhoods or patches of a few blocks?</h2>
-<p><strong>η² (eta squared)</strong> = share of the segment-level variance of a score that lies <em>between</em> groups.
-It is computed for three groupings:
-1. Manhattan's 12 community districts (large neighbourhoods);
-2. census tracts (a few blocks each);
-3. a <strong>null</strong>: the tract labels shuffled at random across segments, keeping the tract sizes
-   (20 shuffles, seed 42). Many small groups always explain some variance by chance; this shows how much.</p></div>
-<pre class="code"><span class="cn">[5]</span> def eta2(frame, group, col):
-    f = frame[[group, col]].dropna(); m = f[col].mean()
-    g = f.groupby(group)[col]
-    return float((g.size() * (g.mean() - m) ** 2).sum() / ((f[col] - m) ** 2).sum())
-h1 = pd.DataFrame({&#x27;dimension&#x27;: DIMS,
-                   &#x27;eta2_cd&#x27;: [eta2(gdf, &#x27;cd&#x27;, c) for c in DCOLS],
-                   &#x27;eta2_tract&#x27;: [eta2(gdf[gdf.GEOID.notna()], &#x27;GEOID&#x27;, c) for c in DCOLS]})
-rng = np.random.default_rng(42)
-tt = gdf[gdf.GEOID.notna()].copy()
-null = []
-for _ in range(20):
-    tt[&#x27;rand&#x27;] = rng.permutation(tt[&#x27;GEOID&#x27;].values)
-    null.append([eta2(tt, &#x27;rand&#x27;, c) for c in DCOLS])
-h1[&#x27;eta2_tract_null&#x27;] = np.mean(null, axis=0)
-n_cd, n_tract = int(gdf.cd.nunique()), int(tt.GEOID.nunique())
-print(f&#x27;{n_cd} community districts · {n_tract} tracts&#x27;)
-h1.sort_values(&#x27;eta2_tract&#x27;, ascending=False).round(3)</pre>
-<pre class="out">12 community districts · 310 tracts</pre>
-<pre class="out">               dimension  eta2_cd  eta2_tract  eta2_tract_null
-10           Environment    0.194       0.874            0.029
-11  Transit Connectivity    0.235       0.757            0.029
-2                Culture    0.287       0.742            0.030
-7        Scenic &amp; Visual    0.245       0.700            0.030
-5         Urban Vibrancy    0.228       0.683            0.029
-9        Access &amp; Safety    0.133       0.675            0.029
-0           Architecture    0.233       0.614            0.029
-6          Food &amp; Retail    0.192       0.612            0.029
-8            Walkability    0.313       0.563            0.030
-3          Quiet &amp; Relax    0.085       0.422            0.029
-4        Spatial Comfort    0.054       0.417            0.029
-1                 Nature    0.092       0.270            0.029</pre>
-<pre class="code"><span class="cn">[6]</span> fig, ax = plt.subplots(figsize=(8, 5.5))
-o = h1.sort_values(&#x27;eta2_tract&#x27;)
-for i, r in enumerate(o.itertuples()):
-    ax.plot([r.eta2_cd, r.eta2_tract], [i, i], color=&#x27;#bbb&#x27;, zorder=1)
-ax.scatter(o.eta2_cd, range(12), color=&#x27;#999&#x27;, label=f&#x27;{n_cd} community districts&#x27;, zorder=2)
-ax.scatter(o.eta2_tract, range(12), color=&#x27;#277B6F&#x27;, label=f&#x27;{n_tract} census tracts&#x27;, zorder=2)
-ax.axvline(h1.eta2_tract_null.mean(), color=&#x27;#B4532A&#x27;, ls=&#x27;--&#x27;, label=&#x27;random groups of tract size&#x27;)
-ax.set_yticks(range(12), o.dimension); ax.set_xlim(0, 1); ax.set_xlabel(&#x27;η²: share of variation between groups&#x27;)
-ax.legend(loc=&#x27;lower right&#x27;, fontsize=8); ax.set_title(&#x27;H1 · Walking quality clusters at tract scale&#x27;)
-fig.tight_layout(); fig.savefig(FIG / &#x27;ym3178_h1_eta2.png&#x27;, dpi=200); plt.close(fig)
-print(f&quot;H1: districts {h1.eta2_cd.min():.0%}–{h1.eta2_cd.max():.0%} · tracts {h1.eta2_tract.min():.0%}–{h1.eta2_tract.max():.0%} · random {h1.eta2_tract_null.mean():.0%}&quot;)</pre>
-<pre class="out">H1: districts 5%–31% · tracts 27%–87% · random 3%</pre>
-<div class="nbmd"><p>Reading: districts explain little (they are mixed inside), but tracts explain far more than the
-random baseline. So the original "street by street, not neighbourhood" wording is wrong at tract
-scale; quality comes in <strong>patches of a few blocks</strong>. Nature, Spatial Comfort and Quiet are the
-patchiest (lowest tract η²); Environment is the most tract-bound because it is driven by distance
-to highways. Caveat: η² depends on the grouping chosen (MAUP).</p></div>
-<div class="nbmd"><h2>4. H2 — Society: do richer tracts score higher?</h2>
-<p>Tract-level means of each quality and each raw indicator, for tracts with ≥ 5 segments, an income
-estimate and residents. Spearman ρ with median income; Benjamini–Hochberg correction across the
-12 qualities (q &lt; 0.05 = significant). Gap = mean score of the richest 20 % of tracts minus the
-poorest 20 %.</p></div>
-<pre class="code"><span class="cn">[7]</span> INDS = [&#x27;lpc_k&#x27;, &#x27;tree_km&#x27;, &#x27;park_pct&#x27;, &#x27;cult_k&#x27;, &#x27;noise_k&#x27;, &#x27;width_ft&#x27;, &#x27;sidewalk_pct&#x27;, &#x27;seat_access_m&#x27;, &#x27;ramp_coverage&#x27;,
-        &#x27;vibr_idx&#x27;, &#x27;food_k&#x27;, &#x27;scenic_k&#x27;, &#x27;waterfront_access_m&#x27;, &#x27;inter_n&#x27;, &#x27;route_directness&#x27;, &#x27;crash_k&#x27;, &#x27;crime_k&#x27;, &#x27;hwy_m&#x27;, &#x27;sub_n&#x27;, &#x27;sub_m&#x27;]
-agg = {c: (c, &#x27;mean&#x27;) for c in DCOLS + INDS}
-tr = gdf[gdf.GEOID.notna()].groupby(&#x27;GEOID&#x27;).agg(n=(&#x27;id&#x27;, &#x27;size&#x27;), **agg).reset_index()
-tr = tr.merge(tracts[[&#x27;GEOID&#x27;, &#x27;income&#x27;, &#x27;pop&#x27;, &#x27;density&#x27;]], on=&#x27;GEOID&#x27;)
-tr = tr[(tr.n &gt;= 5) &amp; tr.income.notna() &amp; (tr[&#x27;pop&#x27;] &gt; 0)]
-print(&#x27;tracts used:&#x27;, len(tr))
-rows = []
-for c, name in zip(DCOLS, DIMS):
-    r = stats.spearmanr(tr.income, tr[c]); rows.append({&#x27;dimension&#x27;: name, &#x27;rho&#x27;: r.statistic, &#x27;p&#x27;: r.pvalue})
-h2 = pd.DataFrame(rows)
-o = np.argsort(h2.p.values); q = np.empty(len(o)); m = len(o)
-q[o] = np.minimum.accumulate((h2.p.values[o] * m / np.arange(1, m + 1))[::-1])[::-1]
-h2[&#x27;q&#x27;] = q
-tr[&#x27;q5&#x27;] = pd.qcut(tr.income, 5, labels=False)
-for c, name in zip(DCOLS, DIMS):
-    h2.loc[h2.dimension == name, &#x27;low20&#x27;] = tr[tr.q5 == 0][c].mean()
-    h2.loc[h2.dimension == name, &#x27;high20&#x27;] = tr[tr.q5 == 4][c].mean()
-h2[&#x27;gap&#x27;] = h2.high20 - h2.low20
-print(&#x27;income quintile medians:&#x27;, tr.groupby(&#x27;q5&#x27;).income.median().round(-3).tolist())
-h2.sort_values(&#x27;rho&#x27;, ascending=False).round(3)</pre>
-<pre class="out">tracts used: 294
-income quintile medians: [39000.0, 74000.0, 121000.0, 162000.0, 207000.0]</pre>
-<pre class="out">               dimension    rho      p      q   low20  high20     gap
-0           Architecture  0.429  0.000  0.000  66.877  89.040  22.163
-5         Urban Vibrancy  0.352  0.000  0.000  73.476  85.388  11.912
-6          Food &amp; Retail  0.329  0.000  0.000  60.007  75.875  15.867
-2                Culture  0.308  0.000  0.000  65.553  84.605  19.052
-11  Transit Connectivity  0.240  0.000  0.000  65.458  75.263   9.805
-3          Quiet &amp; Relax  0.228  0.000  0.000  29.327  36.238   6.910
-10           Environment  0.102  0.079  0.136  32.654  40.043   7.389
-7        Scenic &amp; Visual  0.098  0.095  0.142  75.870  80.310   4.440
-8            Walkability  0.086  0.139  0.186  49.525  53.834   4.309
-9        Access &amp; Safety  0.045  0.445  0.445  25.163  29.311   4.148
-1                 Nature -0.062  0.292  0.319  35.501  34.609  -0.892
-4        Spatial Comfort -0.066  0.262  0.314  52.308  51.466  -0.842</pre>
-<div class="nbmd"><p><strong>Which indicators drive it?</strong> The same test for each raw indicator. Things that are <em>mapped or
-designated</em> (landmark lots, OSM food places, the vibrancy index, cultural venues) follow income;
-the <em>built street</em> (road width, sidewalk share, seating access, intersections, street trees) does not.</p></div>
-<pre class="code"><span class="cn">[8]</span> ir = []
-for c in INDS:
-    r = stats.spearmanr(tr.income, tr[c]); ir.append({&#x27;indicator&#x27;: c, &#x27;rho_income&#x27;: r.statistic, &#x27;p&#x27;: r.pvalue})
-ir = pd.DataFrame(ir)
-MAPPED = [&#x27;lpc_k&#x27;, &#x27;food_k&#x27;, &#x27;vibr_idx&#x27;, &#x27;cult_k&#x27;]
-BUILT = [&#x27;width_ft&#x27;, &#x27;sidewalk_pct&#x27;, &#x27;seat_access_m&#x27;, &#x27;inter_n&#x27;, &#x27;tree_km&#x27;]
-print(&#x27;mapped: ρ&#x27;, ir.set_index(&#x27;indicator&#x27;).loc[MAPPED, &#x27;rho_income&#x27;].round(2).to_dict())
-print(&#x27;built:  ρ&#x27;, ir.set_index(&#x27;indicator&#x27;).loc[BUILT, &#x27;rho_income&#x27;].round(2).to_dict())
-ir.sort_values(&#x27;rho_income&#x27;).round(3)</pre>
-<pre class="out">mapped: ρ {&#x27;lpc_k&#x27;: 0.4, &#x27;food_k&#x27;: 0.38, &#x27;vibr_idx&#x27;: 0.36, &#x27;cult_k&#x27;: 0.31}
-built:  ρ {&#x27;width_ft&#x27;: 0.05, &#x27;sidewalk_pct&#x27;: -0.02, &#x27;seat_access_m&#x27;: 0.04, &#x27;inter_n&#x27;: 0.02, &#x27;tree_km&#x27;: 0.03}</pre>
-<pre class="out">              indicator  rho_income      p
-4               noise_k      -0.452  0.000
-14     route_directness      -0.211  0.000
-16              crime_k      -0.187  0.001
-19                sub_m      -0.159  0.006
-2              park_pct      -0.112  0.055
-6          sidewalk_pct      -0.019  0.745
-13              inter_n       0.020  0.732
-15              crash_k       0.033  0.574
-1               tree_km       0.033  0.574
-7         seat_access_m       0.044  0.451
-5              width_ft       0.053  0.368
-12  waterfront_access_m       0.094  0.106
-17                hwy_m       0.101  0.084
-11             scenic_k       0.134  0.021
-8         ramp_coverage       0.189  0.001
-3                cult_k       0.306  0.000
-18                sub_n       0.329  0.000
-9              vibr_idx       0.359  0.000
-10               food_k       0.383  0.000
-0                 lpc_k       0.404  0.000</pre>
-<pre class="code"><span class="cn">[9]</span> fig, ax = plt.subplots(figsize=(8, 5))
-o = h2.sort_values(&#x27;rho&#x27;)
-ax.barh(o.dimension, o.rho, color=[&#x27;#277B6F&#x27; if v &lt; 0.05 else &#x27;#bbb&#x27; for v in o.q])
-ax.axvline(0, color=&#x27;#333&#x27;, lw=.8); ax.set_xlabel(&#x27;Spearman ρ with tract median income&#x27;)
-ax.set_title(f&#x27;H2 · {len(tr)} tracts · teal = significant after FDR correction&#x27;)
-fig.tight_layout(); fig.savefig(FIG / &#x27;ym3178_h2_income_rho.png&#x27;, dpi=200); plt.close(fig)</pre>
-<div class="nbmd"><h2>5. H3 — Data: what does each record actually record?</h2>
-<p><strong>5a · Reporting test.</strong> If complaint counts only measured the street, income should not matter
-once the things that make a street noisy or busy are held fixed. Rank regression on tracts
-(all variables rank-standardized): indicator ~ log income + vibrancy index + food places + road
-width + distance to a highway + subway entrances + residential density. The income coefficient β
-is compared with the raw Spearman ρ.</p></div>
-<pre class="code"><span class="cn">[10]</span> def rank(s): return (s.rank() - s.rank().mean()) / s.rank().std()
-CTRL = [&#x27;vibr_idx&#x27;, &#x27;food_k&#x27;, &#x27;width_ft&#x27;, &#x27;hwy_m&#x27;, &#x27;sub_n&#x27;, &#x27;density&#x27;]
-def partial(y, controls):
-    X = np.column_stack([np.ones(len(tr)), rank(np.log(tr.income))] + [rank(tr[c]) for c in controls])
-    Y = rank(tr[y]).values
-    b, *_ = np.linalg.lstsq(X, Y, rcond=None)
-    res = Y - X @ b; dof = len(Y) - X.shape[1]
-    se = np.sqrt(res @ res / dof * np.linalg.inv(X.T @ X)[1, 1])
-    p = 2 * stats.t.sf(abs(b[1] / se), dof)
-    return b[1], p, 1 - (res @ res) / (Y @ Y)
-ctl = {}
-for y in [&#x27;noise_k&#x27;, &#x27;crime_k&#x27;, &#x27;crash_k&#x27;]:
-    b0 = stats.spearmanr(tr.income, tr[y]).statistic
-    b, p, r2 = partial(y, CTRL)
-    ctl[y] = {&#x27;raw&#x27;: round(float(b0), 3), &#x27;controlled&#x27;: round(float(b), 3), &#x27;p&#x27;: float(p), &#x27;r2&#x27;: round(float(r2), 3)}
-pd.DataFrame(ctl).T</pre>
-<pre class="out">           raw  controlled             p     r2
-noise_k -0.452      -0.538  6.299667e-24  0.443
-crime_k -0.187      -0.456  3.416978e-20  0.504
-crash_k  0.033      -0.224  9.124562e-06  0.419</pre>
-<div class="nbmd"><p>Reading: noise complaints fall with income, and <em>more</em> steeply once activity and density are held
-fixed. But crime and crash reports do the same, so this test cannot fully separate a real
-difference in noise from a difference in who reports it. Noise is the strongest case, not a proof.</p>
-<p><strong>5b · Foot-traffic truth.</strong> The vibrancy score counts and diversifies OpenStreetMap places. NYC
-DOT's bi-annual pedestrian counts (36 Manhattan count sites) are the only observed footfall in the
-pipeline and are kept out of every score, so they can test it.</p></div>
-<pre class="code"><span class="cn">[11]</span> v = gdf[gdf.ped_flow_observed.notna()]
-def sp(col): return stats.spearmanr(v[col], v.ped_flow_observed)
-vt = {&#x27;n&#x27;: int(len(v)), &#x27;vibr_idx&#x27;: round(float(sp(&#x27;vibr_idx&#x27;).statistic), 3), &#x27;food_k&#x27;: round(float(sp(&#x27;food_k&#x27;).statistic), 3),
-      &#x27;sub_n&#x27;: round(float(sp(&#x27;sub_n&#x27;).statistic), 3), &#x27;sub_n_p&#x27;: float(sp(&#x27;sub_n&#x27;).pvalue)}
-vt</pre>
-<pre class="out">{&#x27;n&#x27;: 36,
- &#x27;vibr_idx&#x27;: -0.022,
- &#x27;food_k&#x27;: 0.053,
- &#x27;sub_n&#x27;: 0.447,
- &#x27;sub_n_p&#x27;: 0.006271826485601051}</pre>
-<div class="nbmd"><p><strong>5c · Trees are street trees.</strong> The NYC Parks Forestry inventory records street trees, not park
-woodland, so streets almost entirely inside parks record few or no trees.</p></div>
-<pre class="code"><span class="cn">[12]</span> inpark = gdf[gdf.park_pct &gt;= 0.9]
-park = {&#x27;n&#x27;: int(len(inpark)), &#x27;zero&#x27;: int((inpark.tree_km == 0).sum()),
-        &#x27;median_nature&#x27;: float(inpark.loc[inpark.tree_km == 0, &#x27;d1&#x27;].median())}
-print(f&quot;{park[&#x27;n&#x27;]} segments ≥ 90 % inside parks; {park[&#x27;zero&#x27;]} ({park[&#x27;zero&#x27;] / park[&#x27;n&#x27;]:.0%}) record zero trees; &quot;
-      f&quot;median Nature score of those: {park[&#x27;median_nature&#x27;]}&quot;)</pre>
-<pre class="out">410 segments ≥ 90 % inside parks; 307 (75%) record zero trees; median Nature score of those: 49.4</pre>
-<div class="nbmd"><h2>6. Export for the web page</h2>
-<p>Compact files the interactive page (<code>ym3178_final_story.html</code>) loads. Coordinates rounded to
-5 decimals (~1 m). Every number on the page is read from these files.</p></div>
-<pre class="code"><span class="cn">[13]</span> feat = []
-for _, r in gdf.iterrows():
-    c = [[round(x, 5), round(y, 5)] for x, y in r.geometry.coords]
-    feat.append({&#x27;type&#x27;: &#x27;Feature&#x27;, &#x27;geometry&#x27;: {&#x27;type&#x27;: &#x27;LineString&#x27;, &#x27;coordinates&#x27;: c},
-                 &#x27;properties&#x27;: {&#x27;n&#x27;: r[&#x27;name&#x27;], &#x27;cd&#x27;: None if pd.isna(r[&#x27;cd&#x27;]) else int(r[&#x27;cd&#x27;]),
-                                **{c2: (None if pd.isna(r[c2]) else round(float(r[c2]))) for c2 in DCOLS}, &#x27;o&#x27;: round(float(r[&#x27;overall&#x27;]))}})
-save(&#x27;segments.geojson&#x27;, {&#x27;type&#x27;: &#x27;FeatureCollection&#x27;, &#x27;features&#x27;: feat})
-save(&#x27;h1.json&#x27;, {&#x27;dims&#x27;: DIMS, &#x27;n_segments&#x27;: len(gdf), &#x27;n_cd&#x27;: n_cd, &#x27;n_tract&#x27;: n_tract,
-                 &#x27;n_sources_loaded&#x27;: int((sources.status == &#x27;loaded&#x27;).sum()), &#x27;n_indicators&#x27;: len(INDS),
-                 &#x27;rows&#x27;: h1.round(4).to_dict(&#x27;records&#x27;)})
-save(&#x27;h2.json&#x27;, {&#x27;tracts&#x27;: len(tr), &#x27;dims&#x27;: h2.round(4).to_dict(&#x27;records&#x27;),
-                 &#x27;indicators&#x27;: ir.round(4).to_dict(&#x27;records&#x27;), &#x27;mapped&#x27;: MAPPED, &#x27;built&#x27;: BUILT,
-                 &#x27;points&#x27;: [{&#x27;income&#x27;: int(r.income), &#x27;s&#x27;: [round(float(r[c]), 1) for c in DCOLS]} for _, r in tr.iterrows()]})
-save(&#x27;h3.json&#x27;, {&#x27;tracts&#x27;: len(tr), &#x27;controls&#x27;: ctl, &#x27;control_vars&#x27;: CTRL, &#x27;ped_truth&#x27;: vt,
-                 &#x27;ped_points&#x27;: [{&#x27;name&#x27;: n, &#x27;flow&#x27;: round(float(f)), &#x27;vibr&#x27;: round(float(a), 3), &#x27;sub&#x27;: round(float(s), 2)}
-                                for n, f, a, s in zip(v[&#x27;name&#x27;], v.ped_flow_observed, v.vibr_idx, v.sub_n)],
-                 &#x27;park&#x27;: park})
-json.dump({&#x27;h1&#x27;: h1.round(4).to_dict(&#x27;records&#x27;), &#x27;h2&#x27;: h2.round(4).to_dict(&#x27;records&#x27;), &#x27;h3_income&#x27;: ir.round(4).to_dict(&#x27;records&#x27;),
-           &#x27;tracts&#x27;: len(tr), &#x27;controls&#x27;: ctl, &#x27;ped_truth&#x27;: vt, &#x27;park&#x27;: park}, open(REPO / &#x27;analysis&#x27; / &#x27;ym3178_results.json&#x27;, &#x27;w&#x27;), indent=1)
-print(&#x27;wrote analysis/ym3178_results.json&#x27;)</pre>
-<pre class="out">wrote web/data/segments.geojson  (3388 KB)
-wrote web/data/h1.json  (1 KB)
-wrote web/data/h2.json  (26 KB)
-wrote web/data/h3.json  (2 KB)
-wrote analysis/ym3178_results.json</pre>
+   may25_pm  oct25_am  oct25_md  oct25_pm  may26_am  may26_md  may26_pm  
+0      4670      2846      2263      4826      2676      1831      4405  
+1     10126      3065      7166      8609      2791      6776      7882  
+2      5129      1751      3607      5443      1605      3684      5452  
+3      5989      5315      2225      6733      4677      2190      5883  
+4      4250      1320      4125      3625      1340      3840      4183</pre>
+<div class="nbmd"><p><strong>1c. Subway entrances (raw).</strong> Downloaded from the MTA's open-data API for Manhattan (borough
+= M). The saved copy in <code>data/external/</code> is used if the API cannot be reached.</p></div>
+<pre class="code"><span class="cn">[4]</span> URL = &#x27;https://data.ny.gov/resource/i9wp-a4ja.json?$limit=5000&amp;borough=M&#x27;
+cache = EXT / &#x27;mta_subway_entrances_2024_manhattan.json&#x27;
+try:
+    ent = json.load(urllib.request.urlopen(URL, timeout=30))
+except Exception as e:                                            # offline: fall back to the saved download
+    print(&#x27;API not reached, using saved copy:&#x27;, type(e).__name__); ent = json.load(open(cache))
+ent = pd.DataFrame(ent)
+print(len(ent), &#x27;Manhattan entrance records&#x27;)
+ent[&#x27;entry_allowed&#x27;].value_counts()</pre>
+<pre class="out">868 Manhattan entrance records</pre>
+<pre class="out">entry_allowed
+YES    840
+NO      28
+Name: count, dtype: int64</pre>
+<div class="nbmd"><h2>2. Cleaning</h2>
+<p><strong>2a. Counts → people per hour.</strong> Periods have different lengths (weekday AM 2 h, weekday PM 3 h,
+Saturday midday 2 h), so each total is divided by its hours. Zero or missing totals mean the site
+was not counted that period and are dropped, not treated as zero people. Each site's value is the
+<strong>median</strong> of its valid periods, so one unusual day (a parade, rain) cannot dominate.</p></div>
+<pre class="code"><span class="cn">[5]</span> hours = {k: v[&#x27;hours&#x27;] for k, v in pc[&#x27;periods&#x27;].items()}
+rate = counts[cols].astype(float).where(counts[cols].astype(float) &gt; 0)       # 0 / missing → NaN (not counted)
+rate = rate / [hours[c.rsplit(&#x27;_&#x27;, 1)[1]] for c in cols]                       # total ÷ hours in that period
+counts[&#x27;per_hour&#x27;] = rate.median(axis=1)
+counts[&#x27;n_periods&#x27;] = rate.notna().sum(axis=1)
+print(&#x27;valid periods per site:&#x27;, counts.n_periods.value_counts().sort_index().to_dict())
+print(&#x27;people per hour: min&#x27;, round(counts.per_hour.min()), &#x27;· median&#x27;, round(counts.per_hour.median()), &#x27;· max&#x27;, round(counts.per_hour.max()))</pre>
+<pre class="out">valid periods per site: {12: 36}
+people per hour: min 341 · median 2168 · max 5464</pre>
+<div class="nbmd"><p><strong>2b. Sites → streets.</strong> Each count is a mid-block screenline, so it is attached to the nearest
+street segment within 30 m. A larger snap could attach a count to a cross street.</p></div>
+<pre class="code"><span class="cn">[6]</span> sites = gpd.GeoDataFrame(counts, geometry=gpd.points_from_xy(counts.lon, counts.lat), crs=&#x27;EPSG:4326&#x27;).to_crs(M)
+j = gpd.sjoin_nearest(sites, streets[[&#x27;id&#x27;, &#x27;geometry&#x27;]], max_distance=30, distance_col=&#x27;snap_m&#x27;)
+print(&#x27;sites snapped:&#x27;, j[&#x27;loc&#x27;].nunique(), &#x27;of&#x27;, len(sites), &#x27;· largest snap&#x27;, round(j.snap_m.max(), 1), &#x27;m&#x27;)
+sites = sites.merge(j[[&#x27;loc&#x27;, &#x27;id&#x27;, &#x27;snap_m&#x27;]].drop_duplicates(&#x27;loc&#x27;), on=&#x27;loc&#x27;, how=&#x27;left&#x27;)</pre>
+<pre class="out">sites snapped: 36 of 36 · largest snap 18.7 m</pre>
+<div class="nbmd"><p><strong>Check against the pipeline.</strong> STROLLANE ran the same steps when it built <code>ped_flow_observed</code>;
+recomputing here should reproduce it.</p></div>
+<pre class="code"><span class="cn">[7]</span> chk = sites.merge(streets[[&#x27;id&#x27;, &#x27;ped_flow_observed&#x27;]], on=&#x27;id&#x27;)
+print(&#x27;max difference, people/hour:&#x27;, round(float((chk.per_hour - chk.ped_flow_observed).abs().max()), 6))</pre>
+<pre class="out">max difference, people/hour: 0.000333</pre>
+<div class="nbmd"><p><strong>2c. Subway entrances.</strong> Keep only entrances where passengers can <strong>enter</strong> (exit-only stairs do
+not bring people to a street). Coordinates are checked for missing values; exact duplicate
+coordinates are kept, because two stairs can share a geocoded point, but counted.</p></div>
+<pre class="code"><span class="cn">[8]</span> ent[&#x27;lon&#x27;] = pd.to_numeric(ent.entrance_longitude, errors=&#x27;coerce&#x27;)
+ent[&#x27;lat&#x27;] = pd.to_numeric(ent.entrance_latitude, errors=&#x27;coerce&#x27;)
+print(&#x27;missing coordinates:&#x27;, int(ent[[&#x27;lon&#x27;, &#x27;lat&#x27;]].isna().any(axis=1).sum()))
+entry = ent[(ent.entry_allowed == &#x27;YES&#x27;) &amp; ent.lon.notna()].copy()
+print(len(entry), &#x27;entry-allowed entrances kept,&#x27;, len(ent) - len(entry), &#x27;exit-only dropped;&#x27;,
+      int(entry.duplicated([&#x27;lon&#x27;, &#x27;lat&#x27;]).sum()), &#x27;duplicate coordinates kept&#x27;)
+entry = gpd.GeoDataFrame(entry, geometry=gpd.points_from_xy(entry.lon, entry.lat), crs=&#x27;EPSG:4326&#x27;).to_crs(M)</pre>
+<pre class="out">missing coordinates: 0
+840 entry-allowed entrances kept, 28 exit-only dropped; 10 duplicate coordinates kept</pre>
+<div class="nbmd"><h2>3. The two predictors, street by street</h2>
+<p><strong>H1 · built:</strong> entrances within 400 m (about a five-minute walk) of each segment's midpoint,
+recomputed here from the cleaned download. <strong>H2 · listed:</strong> the pipeline's vibrancy index:
+OpenStreetMap places within 150 m, grouped into activity types, <code>index = H × ln(1 + n)</code> where <em>n</em>
+is the number of places and <em>H</em> their normalised Shannon diversity (0–1). The raw OSM extract
+(76,712 places) is not re-downloaded here; its count (<code>poi_n</code>) and diversity (<code>diversity_h</code>) are
+carried so each half can be tested separately.</p></div>
+<pre class="code"><span class="cn">[9]</span> mid = shapely.line_interpolate_point(streets.geometry.values, 0.5, normalized=True)
+tree = shapely.STRtree(entry.geometry.values)
+streets[&#x27;sub_n_here&#x27;] = [len(tree.query(p, predicate=&#x27;dwithin&#x27;, distance=400)) for p in mid]
+print(&#x27;subway count reproduces pipeline on&#x27;, int((streets.sub_n_here == streets.sub_n).sum()), &#x27;of&#x27;, len(streets), &#x27;segments&#x27;)
+v = sites.merge(streets.drop(columns=&#x27;geometry&#x27;), on=&#x27;id&#x27;)        # the 36 test sites with every street value
+v[[&#x27;loc&#x27;, &#x27;street&#x27;, &#x27;from&#x27;, &#x27;to&#x27;, &#x27;per_hour&#x27;, &#x27;sub_n_here&#x27;, &#x27;vibr_idx&#x27;, &#x27;poi_n&#x27;]].sort_values(&#x27;per_hour&#x27;, ascending=False).head(8)</pre>
+<pre class="out">subway count reproduces pipeline on 10527 of 10533 segments</pre>
+<pre class="out">    loc            street              from                to  per_hour  \
+9    44     Eighth Avenue  West 44th Street  West 45th Street   5464.00   
+10   45      Fifth Avenue  East 54th Street  East 55th Street   4941.75   
+22   57  West 34th Street          Broadway    Seventh Avenue   4716.75   
+30   65      Fifth Avenue       50th Street       51st Street   4621.00   
+16   51    Seventh Avenue    West 32 Street  West 33rd Street   4174.75   
+31   66      Sixth Avenue       50th Street       51st Street   3543.00   
+34   69     Eighth Avenue       50th Street       51st Street   3241.75   
+7    42    East 42 Street       Park Avenue  Lexington Avenue   3081.75   
+
+    sub_n_here  vibr_idx  poi_n  
+9           24     3.705   80.0  
+10          13     3.313   72.0  
+22          35     2.974   84.0  
+30          22     2.916   65.0  
+16          48     4.041  115.0  
+31          41     3.254   50.0  
+34          25     3.743   70.0  
+7           22     4.045  103.0</pre>
+<div class="nbmd"><h2>4. Analysis</h2>
+<p><strong>Spearman ρ</strong> (rank correlation): does a street that ranks higher on the data also rank higher on
+people counted? Ranks are used because counts are skewed (341 to 5,464 people/hour) and the
+relationship need not be a straight line. With only 36 sites, two extra checks are reported:
+- <strong>permutation p</strong>: shuffle the counts 10,000 times; how often is a ρ this far from 0 produced by chance?
+- <strong>bootstrap 95 % interval</strong>: resample the 36 sites 10,000 times; the middle 95 % of ρ values.</p></div>
+<pre class="code"><span class="cn">[10]</span> def test(x, y, n=10_000):
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    r = stats.spearmanr(x, y).statistic
+    perm = np.array([stats.spearmanr(x, rng.permutation(y)).statistic for _ in range(n)])
+    idx = rng.integers(0, len(x), (n, len(x)))
+    boot = np.array([stats.spearmanr(x[i], y[i]).statistic for i in idx])
+    return {&#x27;rho&#x27;: round(float(r), 3), &#x27;p_spearman&#x27;: round(float(stats.spearmanr(x, y).pvalue), 4),
+            &#x27;p_perm&#x27;: round(float((np.abs(perm) &gt;= abs(r)).mean()), 4),
+            &#x27;ci95&#x27;: [round(float(np.nanpercentile(boot, 2.5)), 2), round(float(np.nanpercentile(boot, 97.5)), 2)], &#x27;n&#x27;: len(x)}
+
+H1 = test(v.sub_n_here, v.per_hour)
+H2 = test(v.vibr_idx, v.per_hour)
+pd.DataFrame({&#x27;H1 · subway entrances (built)&#x27;: H1, &#x27;H2 · vibrancy index (listed)&#x27;: H2}).T</pre>
+<pre class="out">                                 rho p_spearman  p_perm          ci95   n
+H1 · subway entrances (built)  0.447     0.0063  0.0055  [0.09, 0.73]  36
+H2 · vibrancy index (listed)  -0.022     0.8969  0.8964  [-0.4, 0.35]  36</pre>
+<div class="nbmd"><p><strong>Reading.</strong> H1: ρ is positive, unlikely by chance, and its interval stays above zero, so
+<strong>H1 is supported</strong>. H2: ρ is about zero and its interval spans zero, so mapped places give no
+information about footfall at these sites; <strong>H2 is supported</strong>. (A ρ of zero is what H2 predicts:
+"does not reflect", not "reflects the opposite".)</p>
+<p><strong>4b. Robustness.</strong> Is H1 an artefact of the 400 m radius, and is H2 hidden by mixing count and
+variety? Re-run with other radii and with each half of the vibrancy index.</p></div>
+<pre class="code"><span class="cn">[11]</span> rob = {}
+for r_m in (200, 400, 800):
+    n_r = [len(tree.query(mid[streets.index[streets.id == i][0]], predicate=&#x27;dwithin&#x27;, distance=r_m)) for i in v.id]
+    rob[f&#x27;subway entrances within {r_m} m&#x27;] = test(n_r, v.per_hour, 2000)
+rob[&#x27;OSM place count (poi_n)&#x27;] = test(v.poi_n, v.per_hour, 2000)
+rob[&#x27;OSM place variety (diversity_h)&#x27;] = test(v.diversity_h, v.per_hour, 2000)
+robust = pd.DataFrame(rob).T[[&#x27;rho&#x27;, &#x27;p_perm&#x27;, &#x27;ci95&#x27;]]
+robust</pre>
+<pre class="out">                                   rho  p_perm           ci95
+subway entrances within 200 m    0.426  0.0085   [0.09, 0.72]
+subway entrances within 400 m    0.447  0.0055   [0.09, 0.73]
+subway entrances within 800 m    0.327    0.05  [-0.05, 0.62]
+OSM place count (poi_n)         -0.069  0.6935  [-0.39, 0.25]
+OSM place variety (diversity_h)  0.036   0.841   [-0.31, 0.4]</pre>
+<div class="nbmd"><p><strong>4c. The whole quality, not just one indicator.</strong> STROLLANE turns indicators into 12 quality
+scores (0–100 percentiles). The same test on every quality, with a Benjamini–Hochberg correction
+because twelve tests are run at once. Only Transit Connectivity (H1) and Urban Vibrancy (H2) are
+hypotheses; the other ten are shown as supporting context, not as findings.</p></div>
+<pre class="code"><span class="cn">[12]</span> qual = []
+for i, name in enumerate(DIMS):
+    x = v[f&#x27;d{i}&#x27;]
+    ok = x.notna() &amp; (x &gt;= 0)                                      # -1 marks &quot;no data&quot; in the export
+    r = stats.spearmanr(x[ok], v.per_hour[ok])
+    qual.append({&#x27;quality&#x27;: name, &#x27;rho&#x27;: round(float(r.statistic), 3), &#x27;p&#x27;: float(r.pvalue), &#x27;n&#x27;: int(ok.sum())})
+qual = pd.DataFrame(qual)
+qual[&#x27;p_bh&#x27;] = stats.false_discovery_control(qual.p).round(4)
+qual.sort_values(&#x27;rho&#x27;)</pre>
+<pre class="out">                 quality    rho         p   n    p_bh
+9        Access &amp; Safety -0.684  0.000004  36  0.0001
+1                 Nature -0.357  0.032615  36  0.1305
+3          Quiet &amp; Relax -0.300  0.075064  36  0.1802
+8            Walkability -0.255  0.133239  36  0.2665
+7        Scenic &amp; Visual -0.203  0.235668  36  0.3535
+5         Urban Vibrancy -0.028  0.869148  36  0.8691
+6          Food &amp; Retail  0.049  0.777502  36  0.8482
+4        Spatial Comfort  0.094  0.586699  36  0.7040
+2                Culture  0.154  0.370770  36  0.4944
+0           Architecture  0.242  0.155573  36  0.2667
+10           Environment  0.308  0.067265  36  0.1802
+11  Transit Connectivity  0.489  0.002470  36  0.0148</pre>
+<div class="nbmd"><p>Access &amp; Safety has a strong <em>negative</em> ρ: crashes and crime reports are counted where people are,
+so busy streets score as "less safe". That is the same lesson as H2 from the other side (records
+follow people), and it is a reason to test safety with ratings, not counts. It was not a hypothesis
+here and is reported only as context.</p>
+<h2>5. Figures</h2></div>
+<pre class="code"><span class="cn">[13]</span> def style(ax):
+    for s in (&#x27;top&#x27;, &#x27;right&#x27;): ax.spines[s].set_visible(False)
+    ax.tick_params(colors=INK, labelsize=9)
+
+# Figure 1 · where the truth is: 36 count sites on the street network
+fig, ax = plt.subplots(figsize=(5.5, 9))
+streets.plot(ax=ax, color=GREY, linewidth=0.3)
+entry.plot(ax=ax, color=INK, markersize=1.5, label=&#x27;subway entrance (entry allowed)&#x27;)
+s = ax.scatter(sites.geometry.x, sites.geometry.y, c=sites.per_hour, cmap=&#x27;RdPu&#x27;, s=60, edgecolor=INK, linewidth=0.5, zorder=3)
+plt.colorbar(s, ax=ax, shrink=0.4, label=&#x27;people per hour (DOT count)&#x27;)
+ax.set_axis_off(); ax.legend(loc=&#x27;upper left&#x27;, fontsize=8, frameon=False)
+ax.set_title(&#x27;Fig. 1 · 36 DOT pedestrian count sites, Manhattan&#x27;, fontsize=11, loc=&#x27;left&#x27;)
+fig.savefig(FIG / &#x27;ym3178_fig1_count_sites.png&#x27;, dpi=200, bbox_inches=&#x27;tight&#x27;)
+
+# Figures 2–3 · the two tests
+for k, (col, lab, res, title) in enumerate([
+        (&#x27;sub_n_here&#x27;, &#x27;subway entrances within 400 m&#x27;, H1, &#x27;Fig. 2 · H1 built: subway entrances vs people counted&#x27;),
+        (&#x27;vibr_idx&#x27;, &#x27;vibrancy index (OSM places within 150 m)&#x27;, H2, &#x27;Fig. 3 · H2 listed: mapped places vs people counted&#x27;)], start=2):
+    fig, ax = plt.subplots(figsize=(6, 4.2))
+    ax.scatter(v[col], v.per_hour, color=PINK, s=36, edgecolor=INK, linewidth=0.4)
+    ax.set_yscale(&#x27;log&#x27;); ax.set_yticks([500, 1000, 2000, 5000]); ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda t, _: f&#x27;{t:,.0f}&#x27;))
+    ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter()); ax.set_xlabel(lab); ax.set_ylabel(&#x27;people per hour (log scale)&#x27;); style(ax)
+    ax.set_title(title, fontsize=11, loc=&#x27;left&#x27;)
+    ax.text(0.98, 0.04, f&quot;Spearman ρ = {res[&#x27;rho&#x27;]:+.2f}\npermutation p = {res[&#x27;p_perm&#x27;]:.3f}\n95% CI {res[&#x27;ci95&#x27;][0]:+.2f} to {res[&#x27;ci95&#x27;][1]:+.2f}&quot;,
+            transform=ax.transAxes, ha=&#x27;right&#x27;, va=&#x27;bottom&#x27;, fontsize=9)
+    fig.savefig(FIG / f&#x27;ym3178_fig{k}_{&quot;h1_subway&quot; if k == 2 else &quot;h2_vibrancy&quot;}.png&#x27;, dpi=200, bbox_inches=&#x27;tight&#x27;)
+
+# Figure 4 · every quality vs counts (context)
+q = qual.sort_values(&#x27;rho&#x27;)
+fig, ax = plt.subplots(figsize=(6, 4.6))
+ax.barh(q.quality, q.rho, color=[PINK if n in (&#x27;Transit Connectivity&#x27;, &#x27;Urban Vibrancy&#x27;) else GREY for n in q.quality])
+ax.axvline(0, color=INK, linewidth=0.6); ax.set_xlabel(&#x27;Spearman ρ with people counted (n = 36)&#x27;); style(ax)
+ax.set_title(&#x27;Fig. 4 · All 12 STROLLANE qualities vs DOT counts (pink = tested)&#x27;, fontsize=11, loc=&#x27;left&#x27;)
+fig.savefig(FIG / &#x27;ym3178_fig4_all_qualities.png&#x27;, dpi=200, bbox_inches=&#x27;tight&#x27;)
+print(sorted(p.name for p in FIG.glob(&#x27;ym3178_fig*.png&#x27;)))</pre>
+<pre class="out">[&#x27;ym3178_fig1_count_sites.png&#x27;, &#x27;ym3178_fig2_h1_subway.png&#x27;, &#x27;ym3178_fig3_h2_vibrancy.png&#x27;, &#x27;ym3178_fig4_all_qualities.png&#x27;]</pre>
+<div class="nbmd"><h2>6. Conclusion and limitations</h2>
+<p><strong>Answer: partly.</strong> Data on what is built (subway entrances) tracks how many people walk; data on
+what is listed (mapped shops and venues) does not. For STROLLANE this means: lean on built data, and
+rebuild Urban Vibrancy from activity data such as MTA subway ridership instead of shop listings.</p>
+<p><strong>Limitations.</strong>
+- <strong>36 sites.</strong> Enough to detect a moderate relationship (H1), not to rule out a weak one (H2's interval).
+- <strong>Busy streets.</strong> DOT chose the sites to monitor corridors, so quiet residential streets are missing.
+- <strong>Counts ≠ experience.</strong> A count says how many people walk, not how pleasant it is. Ten of the
+  twelve qualities (trees, quiet, safety …) have no ground truth in open data; the next step is
+  ratings from app users.
+- <strong>No re-fitting on the same sites.</strong> Trying predictors until one matches these 36 counts would
+  overfit; a rebuilt Vibrancy must be tested on new count rounds or on user ratings.
+- <strong>Manhattan only</strong>, as scoped for the proof of concept.</p></div>
+<pre class="code"><span class="cn">[14]</span> out = {&#x27;H1&#x27;: H1, &#x27;H2&#x27;: H2, &#x27;robustness&#x27;: robust.reset_index().rename(columns={&#x27;index&#x27;: &#x27;test&#x27;}).to_dict(&#x27;records&#x27;),
+       &#x27;qualities&#x27;: qual.to_dict(&#x27;records&#x27;), &#x27;sites&#x27;: int(len(v)), &#x27;entrances_entry&#x27;: int(len(entry)),
+       &#x27;entrances_all&#x27;: int(len(ent)), &#x27;people_per_hour&#x27;: [int(round(v.per_hour.min())), int(round(v.per_hour.median())), int(round(v.per_hour.max()))]}
+json.dump(out, open(REPO / &#x27;analysis&#x27; / &#x27;ym3178_final_results.json&#x27;, &#x27;w&#x27;), indent=1, default=str)
+print(json.dumps({k: out[k] for k in (&#x27;H1&#x27;, &#x27;H2&#x27;, &#x27;sites&#x27;, &#x27;entrances_entry&#x27;, &#x27;people_per_hour&#x27;)}, indent=1))</pre>
+<pre class="out">{
+ &quot;H1&quot;: {
+  &quot;rho&quot;: 0.447,
+  &quot;p_spearman&quot;: 0.0063,
+  &quot;p_perm&quot;: 0.0055,
+  &quot;ci95&quot;: [
+   0.09,
+   0.73
+  ],
+  &quot;n&quot;: 36
+ },
+ &quot;H2&quot;: {
+  &quot;rho&quot;: -0.022,
+  &quot;p_spearman&quot;: 0.8969,
+  &quot;p_perm&quot;: 0.8964,
+  &quot;ci95&quot;: [
+   -0.4,
+   0.35
+  ],
+  &quot;n&quot;: 36
+ },
+ &quot;sites&quot;: 36,
+ &quot;entrances_entry&quot;: 840,
+ &quot;people_per_hour&quot;: [
+  341,
+  2168,
+  5464
+ ]
+}</pre>
 </div></body></html>

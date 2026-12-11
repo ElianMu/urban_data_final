@@ -1,0 +1,163 @@
+{
+ "H1": {
+  "rho": 0.447,
+  "p_spearman": 0.0063,
+  "p_perm": 0.0055,
+  "ci95": [
+   0.09,
+   0.73
+  ],
+  "n": 36
+ },
+ "H2": {
+  "rho": -0.022,
+  "p_spearman": 0.8969,
+  "p_perm": 0.8964,
+  "ci95": [
+   -0.4,
+   0.35
+  ],
+  "n": 36
+ },
+ "robustness": [
+  {
+   "test": "subway entrances within 200 m",
+   "rho": 0.426,
+   "p_perm": 0.0085,
+   "ci95": [
+    0.09,
+    0.72
+   ]
+  },
+  {
+   "test": "subway entrances within 400 m",
+   "rho": 0.447,
+   "p_perm": 0.0055,
+   "ci95": [
+    0.09,
+    0.73
+   ]
+  },
+  {
+   "test": "subway entrances within 800 m",
+   "rho": 0.327,
+   "p_perm": 0.05,
+   "ci95": [
+    -0.05,
+    0.62
+   ]
+  },
+  {
+   "test": "OSM place count (poi_n)",
+   "rho": -0.069,
+   "p_perm": 0.6935,
+   "ci95": [
+    -0.39,
+    0.25
+   ]
+  },
+  {
+   "test": "OSM place variety (diversity_h)",
+   "rho": 0.036,
+   "p_perm": 0.841,
+   "ci95": [
+    -0.31,
+    0.4
+   ]
+  }
+ ],
+ "qualities": [
+  {
+   "quality": "Architecture",
+   "rho": 0.242,
+   "p": 0.15557326411384828,
+   "n": 36,
+   "p_bh": 0.2667
+  },
+  {
+   "quality": "Nature",
+   "rho": -0.357,
+   "p": 0.03261474233497129,
+   "n": 36,
+   "p_bh": 0.1305
+  },
+  {
+   "quality": "Culture",
+   "rho": 0.154,
+   "p": 0.3707695762067813,
+   "n": 36,
+   "p_bh": 0.4944
+  },
+  {
+   "quality": "Quiet & Relax",
+   "rho": -0.3,
+   "p": 0.07506366261655628,
+   "n": 36,
+   "p_bh": 0.1802
+  },
+  {
+   "quality": "Spatial Comfort",
+   "rho": 0.094,
+   "p": 0.58669891127673,
+   "n": 36,
+   "p_bh": 0.704
+  },
+  {
+   "quality": "Urban Vibrancy",
+   "rho": -0.028,
+   "p": 0.8691478408230817,
+   "n": 36,
+   "p_bh": 0.8691
+  },
+  {
+   "quality": "Food & Retail",
+   "rho": 0.049,
+   "p": 0.7775015479796551,
+   "n": 36,
+   "p_bh": 0.8482
+  },
+  {
+   "quality": "Scenic & Visual",
+   "rho": -0.203,
+   "p": 0.23566778344287292,
+   "n": 36,
+   "p_bh": 0.3535
+  },
+  {
+   "quality": "Walkability",
+   "rho": -0.255,
+   "p": 0.13323876957474348,
+   "n": 36,
+   "p_bh": 0.2665
+  },
+  {
+   "quality": "Access & Safety",
+   "rho": -0.684,
+   "p": 4.291828915688369e-06,
+   "n": 36,
+   "p_bh": 0.0001
+  },
+  {
+   "quality": "Environment",
+   "rho": 0.308,
+   "p": 0.06726513368367515,
+   "n": 36,
+   "p_bh": 0.1802
+  },
+  {
+   "quality": "Transit Connectivity",
+   "rho": 0.489,
+   "p": 0.0024698942579770957,
+   "n": 36,
+   "p_bh": 0.0148
+  }
+ ],
+ "sites": 36,
+ "entrances_entry": 840,
+ "entrances_all": 868,
+ "people_per_hour": [
+  341,
+  2168,
+  5464
+ ]
+}
