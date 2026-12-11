@@ -16,6 +16,11 @@ let S, H1, H2, H3, P, H4, N, DIMS;
 let dim = 2;                          // selected quality (index into DIMS); Culture to start
 let step = 0, W = 0, Hh = 0, DPR = 1;
 const STATIC = /[?&]static=1/.test(location.search);   // final frame only, for exporting slide images
+if (STATIC) {   // no animation frames in a headless capture: make every transition apply at once
+  document.body.classList.add('static');   // fixed 1280×720 stage, so a late viewport resize cannot stretch the canvas
+  const sp = d3.selection.prototype, self = function () { return this; };
+  sp.transition = self; sp.duration = self; sp.delay = self; sp.ease = self;
+}
 const cv = $('dots'), ctx = cv.getContext('2d'), svg = d3.select('#ov');
 
 /* ---------- per-dot state ---------- */
@@ -152,7 +157,7 @@ const L = {
 };
 
 /* ---------- SVG overlay: one group per chart family, keyed marks morph inside it ---------- */
-const T = () => d3.transition().duration(900).ease(d3.easeCubicInOut);
+const T = () => d3.transition().duration(STATIC ? 0 : 900).ease(d3.easeCubicInOut);
 function family(name) {
   const g = svg.selectAll('g.fam').data([name], d => d);
   g.exit().transition(T()).style('opacity', 0).remove();
@@ -422,6 +427,7 @@ function go(i) {
   render(false);
 }
 function render(soft) {
+  if (STATIC) size();   // headless capture: the window may be resized after the first frame
   const s = STEPS[step];
   $('title').innerHTML = s.title; $('kicker').textContent = s.kicker;
   countUp($('num'), s.num ? s.num() : ''); $('txt').innerHTML = s.txt(); $('legend').innerHTML = s.legend ? s.legend() : '';
