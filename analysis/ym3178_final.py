@@ -238,6 +238,7 @@ qual.sort_values('rho')
 # here and is reported only as context.
 #
 # ## 5. Figures
+# Figures 1–3 and 5 tell the story; Figure 4 is context only (two of its twelve bars are hypotheses).
 
 # %%
 def style(ax):
@@ -274,6 +275,22 @@ ax.barh(q.quality, q.rho, color=[PINK if n in ('Transit Connectivity', 'Urban Vi
 ax.axvline(0, color=INK, linewidth=0.6); ax.set_xlabel('Spearman ρ with people counted (n = 36)'); style(ax)
 ax.set_title('Fig. 4 · All 12 STROLLANE qualities vs DOT counts (pink = tested)', fontsize=11, loc='left')
 fig.savefig(FIG / 'ym3178_fig4_all_qualities.png', dpi=200, bbox_inches='tight')
+
+# Figure 5 · the two hypotheses side by side: the same rho as Figures 2–3, with bootstrap 95 % intervals
+fig, ax = plt.subplots(figsize=(6.4, 2.6))
+rows = [('H1 · Subway entrances within 400 m\n(built, feeds Transit Connectivity)', H1),
+        ('H2 · Mapped places within 150 m\n(listed, feeds Urban Vibrancy)', H2)]
+for y, (lab, res) in zip((1, 0), rows):
+    ax.barh(y, res['rho'], color=PINK, height=0.5)
+    ax.errorbar(res['rho'], y, xerr=[[res['rho'] - res['ci95'][0]], [res['ci95'][1] - res['rho']]], color=INK, capsize=4, linewidth=1)
+    ax.text(res['ci95'][1] + 0.03, y, f"ρ {res['rho']:+.2f}".replace('-', '−'), va='center', fontsize=11, color=INK)
+ax.set_yticks([1, 0], [r[0] for r in rows], fontsize=9)
+ax.axvline(0, color=INK, linewidth=0.8); ax.set_xlim(-0.6, 0.95); style(ax)
+ax.set_xlabel('Spearman ρ with people counted (n = 36 DOT sites)\nbar = estimate · line = 95% bootstrap interval', fontsize=8)
+ax.set_title('Fig. 5 · Built data tracks footfall; listed data does not', fontsize=11, loc='left')
+fig.text(0.01, -0.25, 'Source: NYC DOT Bi-Annual Pedestrian Counts (Oct 2024 – May 2026); MTA Subway Entrances 2024;\n'
+         'OpenStreetMap via STROLLANE. Calculated in ym3178_final.ipynb.', fontsize=7, color='#666666')
+fig.savefig(FIG / 'ym3178_fig5_h1_h2_summary.png', dpi=200, bbox_inches='tight')
 print(sorted(p.name for p in FIG.glob('ym3178_fig*.png')))
 
 # %% [markdown]

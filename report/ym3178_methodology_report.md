@@ -42,7 +42,7 @@ Each predictor was ranked against people per hour with **Spearman's ρ**. Ranks 
 | H1 · Built | Subway entrances within 400 m | +0.447 | 0.0055 | +0.09 to +0.73 | supported |
 | H2 · Listed | Vibrancy index, OSM places within 150 m | −0.022 | 0.896 | −0.40 to +0.35 | supported |
 
-*Table 1. The two tests (notebook §4, Figures 2–3).*
+*Table 1. The two tests (notebook §4, Figures 2, 3 and 5).*
 
 **Robustness** (Table 2). H1 holds at 200 m and weakens at 800 m, as expected when entrances a ten-minute walk away count as "nearby". H2 is not hidden by mixing count with variety: neither half relates to footfall.
 
@@ -92,6 +92,6 @@ The proposal feedback asked four questions. **Landmarks:** designated LPC indivi
 
 *Table 3. Every source in the pipeline manifest, with the two re-extracted here listed first.*
 
-**Tools.** Python 3 with pandas, GeoPandas and Shapely (spatial joins, 30 m and 400 m queries in EPSG:32618), SciPy (Spearman ρ, Benjamini–Hochberg), Matplotlib (Figures 1–4), OSMnx (walking graph; Boeing 2017), and D3 with canvas for the web presentation.
+**Tools.** Python 3 with pandas, GeoPandas and Shapely (spatial joins, 30 m and 400 m queries in EPSG:32618), SciPy (Spearman ρ, Benjamini–Hochberg), Matplotlib (Figures 1–5), OSMnx (walking graph; Boeing 2017), and D3 with canvas for the web presentation.
 
 **References.** Benjamini, Y. & Hochberg, Y. (1995). Controlling the false discovery rate. *Journal of the Royal Statistical Society B*, 57(1), 289–300. · Boeing, G. (2017). OSMnx: New methods for acquiring, constructing, analyzing, and visualizing complex street networks. *Computers, Environment and Urban Systems*, 65, 126–139. · Spearman, C. (1904). The proof and measurement of association between two things. *American Journal of Psychology*, 15(1), 72–101. · NYC DOT (n.d.). *Bi-Annual Pedestrian Counts: readme*. nyc.gov/html/dot/downloads/pdf/bi-annual-ped-count-readme.pdf.

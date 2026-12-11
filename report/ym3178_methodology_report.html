@@ -59,7 +59,7 @@ pre.code{background:#f6f5f1;border-left:3px solid #1f6b4f} pre.out{background:#f
 </tr>
 </tbody>
 </table>
-<p><em>Table 1. The two tests (notebook §4, Figures 2–3).</em></p>
+<p><em>Table 1. The two tests (notebook §4, Figures 2, 3 and 5).</em></p>
 <p><strong>Robustness</strong> (Table 2). H1 holds at 200 m and weakens at 800 m, as expected when entrances a ten-minute walk away count as "nearby". H2 is not hidden by mixing count with variety: neither half relates to footfall.</p>
 <table>
 <thead>
@@ -105,6 +105,7 @@ pre.code{background:#f6f5f1;border-left:3px solid #1f6b4f} pre.out{background:#f
 <figure><img src="../figures/ym3178_fig1_count_sites.png" style="max-width:55%"><figcaption>Figure 1. The 36 NYC DOT pedestrian count sites (colour = people per hour) and the 840 entry-allowed subway entrances (notebook §5).</figcaption></figure>
 <figure><img src="../figures/ym3178_fig2_h1_subway.png" style="max-width:72%"><figcaption>Figure 2. H1: subway entrances within 400 m vs people per hour at the 36 sites.</figcaption></figure>
 <figure><img src="../figures/ym3178_fig3_h2_vibrancy.png" style="max-width:72%"><figcaption>Figure 3. H2: vibrancy index (OpenStreetMap places within 150 m) vs people per hour.</figcaption></figure>
+<figure><img src="../figures/ym3178_fig5_h1_h2_summary.png" style="max-width:72%"><figcaption>Figure 5. H1 and H2 side by side: Spearman ρ with 95 % bootstrap intervals (same values as Table 1).</figcaption></figure>
 <figure><img src="../figures/ym3178_fig4_all_qualities.png" style="max-width:72%"><figcaption>Figure 4. Spearman ρ of all twelve STROLLANE qualities with people counted; pink = the two tested.</figcaption></figure>
 <h2>6. Limitations</h2>
 <ul>
@@ -233,7 +234,7 @@ pre.code{background:#f6f5f1;border-left:3px solid #1f6b4f} pre.out{background:#f
 </tbody>
 </table>
 <p><em>Table 3. Every source in the pipeline manifest, with the two re-extracted here listed first.</em></p>
-<p><strong>Tools.</strong> Python 3 with pandas, GeoPandas and Shapely (spatial joins, 30 m and 400 m queries in EPSG:32618), SciPy (Spearman ρ, Benjamini–Hochberg), Matplotlib (Figures 1–4), OSMnx (walking graph; Boeing 2017), and D3 with canvas for the web presentation.</p>
+<p><strong>Tools.</strong> Python 3 with pandas, GeoPandas and Shapely (spatial joins, 30 m and 400 m queries in EPSG:32618), SciPy (Spearman ρ, Benjamini–Hochberg), Matplotlib (Figures 1–5), OSMnx (walking graph; Boeing 2017), and D3 with canvas for the web presentation.</p>
 <p><strong>References.</strong> Benjamini, Y. &amp; Hochberg, Y. (1995). Controlling the false discovery rate. <em>Journal of the Royal Statistical Society B</em>, 57(1), 289–300. · Boeing, G. (2017). OSMnx: New methods for acquiring, constructing, analyzing, and visualizing complex street networks. <em>Computers, Environment and Urban Systems</em>, 65, 126–139. · Spearman, C. (1904). The proof and measurement of association between two things. <em>American Journal of Psychology</em>, 15(1), 72–101. · NYC DOT (n.d.). <em>Bi-Annual Pedestrian Counts: readme</em>. nyc.gov/html/dot/downloads/pdf/bi-annual-ped-count-readme.pdf.</p>
 <div class="appendix"><h2>Appendix A · analysis/ym3178_final.ipynb (executed)</h2>
 <div class="nbmd"><h1>Can City Data Reflect Real Walking? — a STROLLANE proof of concept for Manhattan</h1>
@@ -552,7 +553,8 @@ qual.sort_values(&#x27;rho&#x27;)</pre>
 so busy streets score as "less safe". That is the same lesson as H2 from the other side (records
 follow people), and it is a reason to test safety with ratings, not counts. It was not a hypothesis
 here and is reported only as context.</p>
-<h2>5. Figures</h2></div>
+<h2>5. Figures</h2>
+<p>Figures 1–3 and 5 tell the story; Figure 4 is context only (two of its twelve bars are hypotheses).</p></div>
 <pre class="code"><span class="cn">[13]</span> def style(ax):
     for s in (&#x27;top&#x27;, &#x27;right&#x27;): ax.spines[s].set_visible(False)
     ax.tick_params(colors=INK, labelsize=9)
@@ -587,8 +589,24 @@ ax.barh(q.quality, q.rho, color=[PINK if n in (&#x27;Transit Connectivity&#x27;,
 ax.axvline(0, color=INK, linewidth=0.6); ax.set_xlabel(&#x27;Spearman ρ with people counted (n = 36)&#x27;); style(ax)
 ax.set_title(&#x27;Fig. 4 · All 12 STROLLANE qualities vs DOT counts (pink = tested)&#x27;, fontsize=11, loc=&#x27;left&#x27;)
 fig.savefig(FIG / &#x27;ym3178_fig4_all_qualities.png&#x27;, dpi=200, bbox_inches=&#x27;tight&#x27;)
+
+# Figure 5 · the two hypotheses side by side: the same rho as Figures 2–3, with bootstrap 95 % intervals
+fig, ax = plt.subplots(figsize=(6.4, 2.6))
+rows = [(&#x27;H1 · Subway entrances within 400 m\n(built, feeds Transit Connectivity)&#x27;, H1),
+        (&#x27;H2 · Mapped places within 150 m\n(listed, feeds Urban Vibrancy)&#x27;, H2)]
+for y, (lab, res) in zip((1, 0), rows):
+    ax.barh(y, res[&#x27;rho&#x27;], color=PINK, height=0.5)
+    ax.errorbar(res[&#x27;rho&#x27;], y, xerr=[[res[&#x27;rho&#x27;] - res[&#x27;ci95&#x27;][0]], [res[&#x27;ci95&#x27;][1] - res[&#x27;rho&#x27;]]], color=INK, capsize=4, linewidth=1)
+    ax.text(res[&#x27;ci95&#x27;][1] + 0.03, y, f&quot;ρ {res[&#x27;rho&#x27;]:+.2f}&quot;.replace(&#x27;-&#x27;, &#x27;−&#x27;), va=&#x27;center&#x27;, fontsize=11, color=INK)
+ax.set_yticks([1, 0], [r[0] for r in rows], fontsize=9)
+ax.axvline(0, color=INK, linewidth=0.8); ax.set_xlim(-0.6, 0.95); style(ax)
+ax.set_xlabel(&#x27;Spearman ρ with people counted (n = 36 DOT sites)\nbar = estimate · line = 95% bootstrap interval&#x27;, fontsize=8)
+ax.set_title(&#x27;Fig. 5 · Built data tracks footfall; listed data does not&#x27;, fontsize=11, loc=&#x27;left&#x27;)
+fig.text(0.01, -0.25, &#x27;Source: NYC DOT Bi-Annual Pedestrian Counts (Oct 2024 – May 2026); MTA Subway Entrances 2024;\n&#x27;
+         &#x27;OpenStreetMap via STROLLANE. Calculated in ym3178_final.ipynb.&#x27;, fontsize=7, color=&#x27;#666666&#x27;)
+fig.savefig(FIG / &#x27;ym3178_fig5_h1_h2_summary.png&#x27;, dpi=200, bbox_inches=&#x27;tight&#x27;)
 print(sorted(p.name for p in FIG.glob(&#x27;ym3178_fig*.png&#x27;)))</pre>
-<pre class="out">[&#x27;ym3178_fig1_count_sites.png&#x27;, &#x27;ym3178_fig2_h1_subway.png&#x27;, &#x27;ym3178_fig3_h2_vibrancy.png&#x27;, &#x27;ym3178_fig4_all_qualities.png&#x27;]</pre>
+<pre class="out">[&#x27;ym3178_fig1_count_sites.png&#x27;, &#x27;ym3178_fig2_h1_subway.png&#x27;, &#x27;ym3178_fig3_h2_vibrancy.png&#x27;, &#x27;ym3178_fig4_all_qualities.png&#x27;, &#x27;ym3178_fig5_h1_h2_summary.png&#x27;]</pre>
 <div class="nbmd"><h2>6. Conclusion and limitations</h2>
 <p><strong>Answer: partly.</strong> Data on what is built (subway entrances) tracks how many people walk; data on
 what is listed (mapped shops and venues) does not. For STROLLANE this means: lean on built data, and
