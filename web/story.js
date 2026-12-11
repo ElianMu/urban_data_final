@@ -6,11 +6,13 @@ const $ = id => document.getElementById(id);
 const sgn = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
 const pct = v => Math.round(v * 100) + '%';
 const qf = q => q < 0.001 ? '< 0.001' : '= ' + q.toFixed(q < 0.01 ? 3 : 2);
+const LIGHT = document.body.dataset.mode === 'deck';   // presentation: editorial grid layout and motion (original colours)
 const PINK = '#ff4f8b';
 const RAMP = d3.interpolateRgbBasis(['#24232c', '#5a2347', '#b8326a', '#ff4f8b', '#ffd6e5']);
 const LUT = d3.range(101).map(v => { const c = d3.rgb(RAMP(v / 100)); return [c.r, c.g, c.b]; });
 const rgb = h => { const c = d3.rgb(h); return [c.r, c.g, c.b]; };
 const GREY = rgb('#8a8a8a'), DIMG = rgb('#3a3a3a'), WHITE = [255, 255, 255], PK = rgb(PINK);
+const H2C = [190, 190, 190];   // the unsupported hypothesis is drawn in neutral grey
 
 let S, H1, H2, H3, P, H4, N, DIMS;
 let dim = 2;                          // selected quality (index into DIMS); Culture to start
@@ -25,12 +27,12 @@ const cv = $('dots'), ctx = cv.getContext('2d'), svg = d3.select('#ov');
 
 /* ---------- per-dot state ---------- */
 let cx, cy, sx, sy, tx, ty, cc, sc, tc, cs, ss, ts, dl, u1, u2, u3, perm;
-let anim = null;
+let anim = null, last = -1, vx = null, vy = null;   // last step shown; via points for curved paths
 
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-Promise.all(['story', 'h1', 'h2', 'h3', 'poc', 'h4'].map(n => fetch(`web/data/${n}.json?v=25`).then(r => r.json())))
+Promise.all(['story', 'h1', 'h2', 'h3', 'poc', 'h4'].map(n => fetch(`web/data/${n}.json?v=28`).then(r => r.json())))
   .then(([s, a, b, c, d, e]) => { S = s; H1 = a; H2 = b; H3 = c; P = d; H4 = e; init(); });
 
 /* ---------- derived data ---------- */
@@ -67,7 +69,7 @@ const mobile = () => W <= 820;
 function box() {
   const head = $('head').getBoundingClientRect(), cap = $('cap').getBoundingClientRect();
   if (mobile()) return { x0: 16, x1: W - 16, y0: head.bottom + 14, y1: Math.max(head.bottom + 160, cap.top - 14) };
-  return { x0: Math.max(head.right, cap.right) + 48, x1: W - 40, y0: 44, y1: Hh - 44 };
+  return { x0: Math.max(head.right, cap.right) + 48, x1: W - (LIGHT ? 48 : 40), y0: LIGHT ? 76 : 44, y1: Hh - 44 };
 }
 function mapXY(b) {
   const pad = 6, bw = b.x1 - b.x0 - pad * 2, bh = b.y1 - b.y0 - pad * 2, k = Math.min(bw / xmax, bh / ymax);
@@ -139,13 +141,13 @@ const L = {
     return { x, y };
   },
   both(b) {   // the last two charts, side by side: every station and count site keeps its own dot
-    const gap = 70, h = (b.y1 - b.y0 - gap) / 2, x0 = b.x0 + 54, x1 = b.x1 - 170;
+    const gap = 76, h = (b.y1 - b.y0 - gap) / 2, x0 = b.x0 + 54, x1 = b.x1 - 230;
     const P1 = { y0: b.y0 + 18, y1: b.y0 + h }, P2 = { y0: b.y0 + h + gap + 18, y1: b.y1 - 20 };
     const x1s = d3.scaleLinear([70, 100], [x0, x1]), y1s = d3.scaleLog([8000, 1200000], [P1.y1, P1.y0]);
     const x2s = d3.scaleLinear([d3.min(pedIdx, i => S.d[VIBRANCY][i]), 100], [x0, x1]).nice(), y2s = d3.scaleLog([200, 8000], [P2.y1, P2.y0]);
     for (let i = 0; i < N; i++) hold(i);
-    H4.sta.forEach(s => put(s[0], x1s(s[1]), y1s(s[2]), PK, .9, 5.5));
-    pedIdx.forEach(i => put(i, x2s(S.d[VIBRANCY][i]), y2s(S.ped[i]), [190, 190, 190], .95, 5.5));
+    H4.sta.forEach(s => put(s[0], x1s(s[1]), y1s(s[2]), PK, .9, 6));
+    pedIdx.forEach(i => put(i, x2s(S.d[VIBRANCY][i]), y2s(S.ped[i]), H2C, .95, 6));
     return { P1, P2, x1s, y1s, x2s, y2s, x0, x1 };
   },
   vscore(b) {
@@ -177,6 +179,20 @@ function axisText(g, cls, data, attrs) {
   return g.selectAll('text.' + cls).data(data, d => d.k).join(
     e => e.append('text').attr('class', cls).style('opacity', 0).call(attrs),
     u => u, x => x.transition(T()).style('opacity', 0).remove()).call(s => s.transition(T()).style('opacity', 1).call(attrs)).text(d => d.t);
+}
+/* hairline grid: each line grows from its start point, one after another */
+function grid(g, data, set = 'a') {
+  const full = s => s.attr('x1', d => d.x1).attr('y1', d => d.y1).attr('x2', d => d.x2).attr('y2', d => d.y2);
+  g.selectAll('line.gl.' + set).data(data, d => d.k).join(
+    e => e.append('line').attr('class', d => 'gl ' + set + ' ' + (d.c || '')).attr('x1', d => d.x1).attr('y1', d => d.y1).attr('x2', d => d.x1).attr('y2', d => d.y1)
+      .call(e => e.transition().delay((d, j) => STATIC ? 0 : 350 + j * 70).duration(STATIC ? 0 : 900).ease(d3.easeCubicOut).call(full)),
+    u => u.call(u => u.transition(T()).call(full)),
+    x => x.transition(T()).style('opacity', 0).remove());
+}
+function frame2(b, x, y, xt, yt, pre = '') {   // axis frame for one scatter: y gridlines, x ticks, baseline
+  return [...yt.map(v => ({ k: pre + 'gy' + v, x1: x.range()[0] - 6, x2: x.range()[1], y1: y(v), y2: y(v) })),
+          ...xt.map(v => ({ k: pre + 'gx' + v, x1: x(v), x2: x(v), y1: y.range()[0] + 6, y2: y.range()[0], c: 'tk' })),
+          { k: pre + 'base', x1: x.range()[0] - 6, x2: x.range()[1], y1: y.range()[0], y2: y.range()[0], c: 'base' }];
 }
 const OV = {
   none() { family('none'); },
@@ -218,18 +234,37 @@ const OV = {
   },
   both(b, L) {
     const g = family('both');
+    const rows = [
+      { k: 'h1', P: L.P1, x: L.x1s, y: L.y1s, xt: [70, 80, 90, 100], yt: [10000, 100000, 1000000], fy: v => v >= 1e6 ? '1M' : v / 1000 + 'k',
+        t: 'H1 · Transit score vs subway riders', r: H4.H1, v: 'supported', hi: true },
+      { k: 'h2', P: L.P2, x: L.x2s, y: L.y2s, xt: L.x2s.ticks(5), yt: [300, 1000, 3000], fy: v => v.toLocaleString(),
+        t: 'H2 · Vibrancy score vs people counted', r: H4.H2, v: 'not supported', hi: false }];
+    if (LIGHT) grid(g, rows.flatMap(d => frame2(b, d.x, d.y, d.xt, d.yt, d.k)));
     trend(g, H4.sta.map(s => [L.x1s(s[1]), L.y1s(s[2]), s[1], s[2]]), 't1');
     trend(g, pedIdx.map(i => [L.x2s(S.d[VIBRANCY][i]), L.y2s(S.ped[i]), S.d[VIBRANCY][i], S.ped[i]]), 't2');
-    const rows = [
-      { k: 'h1', P: L.P1, t: 'H1 · Transit score vs subway riders', r: H4.H1, v: 'supported', hi: true },
-      { k: 'h2', P: L.P2, t: 'H2 · Vibrancy score vs people counted', r: H4.H2, v: 'not supported', hi: false }];
-    axisText(g, 'pt', rows.map(d => ({ k: d.k, t: d.t, d })), s => s.attr('x', L.x0).attr('y', d => d.d.P.y0 - 8).attr('class', 'pt cap'));
+    axisText(g, 'pt', rows.map(d => ({ k: d.k, t: d.t, d })), s => s.attr('x', L.x0 - 6).attr('y', d => d.d.P.y0 - 12).attr('class', 'pt cap'));
+    axisText(g, 'pyt', rows.flatMap(d => d.yt.map(v => ({ k: d.k + v, t: d.fy(v), v, d }))),
+      s => s.attr('x', L.x0 - 12).attr('y', o => o.d.y(o.v) + 4).attr('text-anchor', 'end').attr('class', 'pyt cap'));
+    axisText(g, 'pxt', rows.flatMap(d => d.xt.map(v => ({ k: d.k + 'x' + v, t: v, v, d }))),
+      s => s.attr('x', o => o.d.x(o.v)).attr('y', o => o.d.P.y1 + 18).attr('text-anchor', 'middle').attr('class', 'pxt cap'));
+    // the result column: rho, verdict, and the 95% interval on a small scale
+    const cx0 = L.x1 + 44, cx1 = b.x1, ci = d3.scaleLinear([-0.5, 0.75], [cx0, cx1]);
     axisText(g, 'prho', rows.map(d => ({ k: d.k, t: 'ρ ' + sgn(d.r.rho), d })),
-      s => s.attr('x', b.x1).attr('y', d => (d.d.P.y0 + d.d.P.y1) / 2 + 4).attr('text-anchor', 'end').attr('class', d => 'prho' + (d.d.hi ? ' hi' : '')));
+      s => s.attr('x', cx0).attr('y', d => d.d.P.y0 + 30).attr('class', d => 'prho' + (d.d.hi ? ' hi' : '')));
     axisText(g, 'pv', rows.map(d => ({ k: d.k, t: d.v, d })),
-      s => s.attr('x', b.x1).attr('y', d => (d.d.P.y0 + d.d.P.y1) / 2 + 26).attr('text-anchor', 'end').attr('class', d => 'pv cap' + (d.d.hi ? ' hi' : '')));
-    g.selectAll('line.base').data(rows, d => d.k).join('line').attr('class', 'base')
-      .attr('x1', L.x0).attr('x2', L.x1).attr('y1', d => d.P.y1 + 6).attr('y2', d => d.P.y1 + 6);
+      s => s.attr('x', cx0).attr('y', d => d.d.P.y0 + 54).attr('class', d => 'pv cap' + (d.d.hi ? ' hi' : '')));
+    const cy = d => d.P.y0 + 92;
+    grid(g, rows.flatMap(d => [{ k: d.k + 'cax', x1: cx0, x2: cx1, y1: cy(d), y2: cy(d), c: 'cax' },
+                               { k: d.k + 'c0', x1: ci(0), x2: ci(0), y1: cy(d) - 7, y2: cy(d) + 7, c: 'czero' }]), 'b');
+    g.selectAll('line.cib').data(rows, d => d.k).join(e => e.append('line').attr('class', d => 'cib' + (d.hi ? ' hi' : ''))
+        .attr('x1', d => ci(d.r.rho)).attr('x2', d => ci(d.r.rho)).attr('y1', cy).attr('y2', cy))
+      .transition().delay(STATIC ? 0 : 1200).duration(STATIC ? 0 : 900).ease(d3.easeCubicOut).attr('x1', d => ci(d.r.ci95[0])).attr('x2', d => ci(d.r.ci95[1]));
+    g.selectAll('circle.cip').data(rows, d => d.k).join('circle').attr('class', d => 'cip' + (d.hi ? ' hi' : ''))
+      .attr('cx', d => ci(d.r.rho)).attr('cy', cy).attr('r', 4.5);
+    axisText(g, 'cil', rows.flatMap(d => [{ k: d.k + 'a', t: sgn(d.r.ci95[0]), x: ci(d.r.ci95[0]), d, a: 'middle' }, { k: d.k + 'b', t: sgn(d.r.ci95[1]), x: ci(d.r.ci95[1]), d, a: 'middle' }]),
+      s => s.attr('x', o => o.x).attr('y', o => cy(o.d) + 20).attr('text-anchor', o => o.a).attr('class', 'cil cap'));
+    axisText(g, 'cin', rows.map(d => ({ k: d.k + 'n', t: '95% interval · 0 = no link', d })),
+      s => s.attr('x', cx0).attr('y', o => cy(o.d) - 14).attr('class', 'cin cap'));
   },
   answer(b, L) {
     OV.bars(b, L, { axis: 'Spearman ρ: score vs real behaviour' });
@@ -243,24 +278,26 @@ const OV = {
   },
   sta(b, L) {
     const g = family('sta');
+    if (LIGHT) grid(g, frame2(b, L.x, L.y, [70, 80, 90, 100], [10000, 100000, 1000000]));
     trend(g, H4.sta.map(s => [L.x(s[1]), L.y(s[2]), s[1], s[2]]));
     axisText(g, 'yt', [10000, 100000, 1000000].map(v => ({ k: v, t: v >= 1e6 ? '1M' : v / 1000 + 'k', v })),
       s => s.attr('x', b.x0 + 54).attr('y', d => L.y(d.v) + 4).attr('text-anchor', 'end').attr('class', 'yt cap'));
     axisText(g, 'xt', [70, 80, 90, 100].map(v => ({ k: v, t: v, v })),
       s => s.attr('x', d => L.x(d.v)).attr('y', b.y1 - 12).attr('text-anchor', 'middle').attr('class', 'xt cap'));
     axisText(g, 'ttl', [{ k: 'y', t: '↑ Subway entries in one week (MTA, log)' }, { k: 'x', t: 'Transit Connectivity of streets within 400 m →' }],
-      s => s.attr('x', d => d.k === 'y' ? b.x0 + 60 : b.x1).attr('y', d => d.k === 'y' ? b.y0 + 2 : b.y1 - 26)
+      s => s.attr('x', d => d.k === 'y' ? b.x0 + 60 : b.x1).attr('y', d => d.k === 'y' ? b.y0 + 2 : b.y1 - (LIGHT ? -10 : 26))
         .attr('text-anchor', d => d.k === 'y' ? 'start' : 'end').attr('class', 'ttl cap'));
   },
   ped(b, L) {
     const g = family('ped');
+    if (LIGHT) grid(g, frame2(b, L.x, L.y, L.x.ticks(5), [300, 1000, 3000]));
     if (L.j === 'score') trend(g, pedIdx.map(i => [L.x(S.d[VIBRANCY][i]), L.y(S.ped[i]), S.d[VIBRANCY][i], S.ped[i]]));
     axisText(g, 'yt', [300, 1000, 3000].map(v => ({ k: v, t: v.toLocaleString(), v })),
       s => s.attr('x', b.x0 + 44).attr('y', d => L.y(d.v) + 4).attr('text-anchor', 'end').attr('class', 'yt cap'));
     axisText(g, 'xt', L.x.ticks(5).map(v => ({ k: L.j + ':' + v, t: v, v })),
       s => s.attr('x', d => L.x(d.v)).attr('y', b.y1 - 12).attr('text-anchor', 'middle').attr('class', 'xt cap'));
     axisText(g, 'ttl', [{ k: 'y', t: '↑ People per hour (DOT count)' }, { k: 'x' + L.j, t: L.xl || (L.j ? 'Subway entrances nearby' : 'Urban Vibrancy index') + ' →' }],
-      s => s.attr('x', d => d.k === 'y' ? b.x0 + 50 : b.x1).attr('y', d => d.k === 'y' ? b.y0 + 2 : b.y1 - 26)
+      s => s.attr('x', d => d.k === 'y' ? b.x0 + 50 : b.x1).attr('y', d => d.k === 'y' ? b.y0 + 2 : b.y1 - (LIGHT ? -10 : 26))
         .attr('text-anchor', d => d.k === 'y' ? 'start' : 'end').attr('class', 'ttl cap'));
   }
 };
@@ -404,6 +441,7 @@ function ctlRows(kind) {
 
 /* ---------- navigation ---------- */
 function buildChrome() {
+  if (LIGHT) { const r = document.createElement('div'); r.id = 'run'; r.innerHTML = '<span>STROLLANE · Can city data measure the walking experience?</span><i></i>'; $('stage').appendChild(r); }
   const ch = $('chips');
   ch.innerHTML = DIMS.map((d, k) => `<button data-k="${k}">${d}</button>`).join('');
   ch.onclick = e => { const k = e.target.dataset && e.target.dataset.k; if (k === undefined) return; dim = +k; render(true); };
@@ -446,12 +484,15 @@ function go(i) {
   if (i === step) return;
   step = i; history.replaceState(null, '', '#' + (i + 1)); $('hint').classList.add('gone');
   if (STEPS[i].dim !== undefined) dim = STEPS[i].dim;
-  render(false);
+  if (!LIGHT || STATIC) return render(false);
+  // the old text slides up behind its mask, then the new slide builds
+  document.body.classList.add('out'); clearTimeout(go.t);
+  go.t = setTimeout(() => { document.body.classList.remove('out'); render(false); }, 260);
 }
 function render(soft) {
   if (STATIC) size();   // headless capture: the window may be resized after the first frame
   const s = STEPS[step];
-  $('title').innerHTML = s.title; $('kicker').textContent = s.kicker;
+  $('title').innerHTML = LIGHT ? `<span>${s.title}</span>` : s.title; $('kicker').textContent = s.kicker;
   countUp($('num'), s.num ? s.num() : ''); $('txt').innerHTML = s.txt(); $('legend').innerHTML = s.legend ? s.legend() : '';
   if (DECK) $('notes').textContent = s.notes ? s.notes() : '';
   const ch = $('chips'); ch.hidden = !s.chips;
@@ -462,7 +503,15 @@ function render(soft) {
   $('prev').disabled = step === 0; $('next').disabled = step === STEPS.length - 1;
   const b = box(), l = s.lay(b) || {};
   (s.ov || OV.none)(b, l);
-  start(soft);
+  if (LIGHT && !soft && !STATIC) {   // replay the entrance: kicker wipe, title rises, paragraphs follow, charts wipe in
+    for (const el of [$('kicker'), $('legend'), $('num')]) { el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
+    if (s.ov && s.ov !== OV.none) $('ov').animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
+      { duration: 1300, delay: 250, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'backwards' });
+  }
+  if (LIGHT) $('run').style.setProperty('--p', (step + 1) / STEPS.length);
+  const mode = soft ? 'soft' : last < 0 ? 'intro' : (Math.min(last, step) === 0 && Math.max(last, step) === 1) ? 'burst' : 'move';
+  last = step;
+  start(mode);
   tipOff();
 }
 
@@ -482,13 +531,37 @@ function countUp(el, target) {
 }
 
 /* ---------- animation ---------- */
-function start(soft) {
+function start(mode) {
   if (STATIC) { cx.set(tx); cy.set(ty); cc.set(tc); cs.set(ts); draw(); return; }
+  const soft = mode === 'soft';
+  if (!vx) { vx = new Float32Array(N); vy = new Float32Array(N); }
+  if (mode === 'intro') {   // scattered dust gathers into Manhattan
+    for (let i = 0; i < N; i++) { cx[i] = u1[i] * W; cy[i] = u2[i] * Hh; cs[i] = ts[i];
+      for (let c = 0; c < 3; c++) cc[i * 4 + c] = tc[i * 4 + c]; cc[i * 4 + 3] = 0; }
+  }
   sx.set(cx); sy.set(cy); sc.set(cc); ss.set(cs);
-  // stagger: a sweep from left to right of the target, plus a little noise
-  const ext = d3.extent(tx);
-  for (let i = 0; i < N; i++) dl[i] = soft ? u3[i] * 120 : ((tx[i] - ext[0]) / (ext[1] - ext[0] || 1)) * 420 + u3[i] * 260;
-  anim = { t0: performance.now(), dur: soft ? 700 : 1100 };
+  let via = false, dur = soft ? 700 : 1100;
+  if (mode === 'intro') {
+    for (let i = 0; i < N; i++) dl[i] = u3[i] * 1100;
+    dur = 1700;
+  } else if (mode === 'burst') {   // the map bursts apart, then re-forms street by street in order of the new score
+    via = true; dur = 1700;
+    const mx = d3.mean(tx), my = d3.mean(ty);
+    for (let i = 0; i < N; i++) {
+      const k = 1.7 + u1[i] * 1.1;
+      vx[i] = mx + (tx[i] - mx) * k + (u2[i] - .5) * 160; vy[i] = my + (ty[i] - my) * k + (u3[i] - .5) * 160;
+      const v = score(dim, i); dl[i] = (v < 0 ? 0 : v / 100) * 900 + u3[i] * 250;
+    }
+  } else {
+    // stagger: a sweep from left to right of the target, plus a little noise
+    const ext = d3.extent(tx);
+    for (let i = 0; i < N; i++) dl[i] = soft ? u3[i] * 120 : ((tx[i] - ext[0]) / (ext[1] - ext[0] || 1)) * 420 + u3[i] * 260;
+  }
+  anim = { t0: performance.now(), dur, via };
+  if (LIGHT && !soft) {   // camera: a slow dolly-in on the map, a short settle when charts form
+    const z = mode === 'intro' ? 1.18 : mode === 'burst' ? 1.06 : 1.025;
+    cv.animate([{ transform: `scale(${z})` }, { transform: 'scale(1)' }], { duration: dur + 900, easing: 'cubic-bezier(.16,.84,.24,1)' });
+  }
   requestAnimationFrame(frame);
 }
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -497,7 +570,10 @@ function frame(now) {
   const el = now - anim.t0; let live = false;
   for (let i = 0; i < N; i++) {
     let t = (el - dl[i]) / anim.dur; if (t < 1) live = true; t = t <= 0 ? 0 : t >= 1 ? 1 : ease(t);
-    cx[i] = sx[i] + (tx[i] - sx[i]) * t; cy[i] = sy[i] + (ty[i] - sy[i]) * t; cs[i] = ss[i] + (ts[i] - ss[i]) * t;
+    if (anim.via) { const a = (1 - t) * (1 - t), m = 2 * (1 - t) * t, z = t * t;   // quadratic curve through the burst point
+      cx[i] = a * sx[i] + m * vx[i] + z * tx[i]; cy[i] = a * sy[i] + m * vy[i] + z * ty[i]; }
+    else { cx[i] = sx[i] + (tx[i] - sx[i]) * t; cy[i] = sy[i] + (ty[i] - sy[i]) * t; }
+    cs[i] = ss[i] + (ts[i] - ss[i]) * t;
     for (let c = 0; c < 4; c++) { const j = i * 4 + c; cc[j] = sc[j] + (tc[j] - sc[j]) * t; }
   }
   draw();

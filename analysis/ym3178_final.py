@@ -75,18 +75,22 @@ def fetch(url, cache, timeout=180):
 # indicators behind them.
 
 # %%
+# Load the STROLLANE street layer: one row per street segment, with its 12 quality scores (d0–d11, 0–100).
 seg = json.load(open(SRC / 'data/dimensions/manhattan/segments.geojson'))
 ind = json.load(open(SRC / 'data/dimensions/manhattan/indicators.json'))
 manifest = json.load(open(SRC / 'data/dimensions/manhattan/manifest.json'))
 streets = gpd.GeoDataFrame([f['properties'] for f in seg['features']],
                            geometry=[shape(f['geometry']) for f in seg['features']], crs='EPSG:4326').to_crs(M)
+# Raw inputs behind the scores, kept to test them on their own in the robustness checks.
 raw = pd.DataFrame(ind['raw']); raw['id'] = ind['ids']
 streets = streets.merge(raw[['id', 'sub_n', 'vibr_idx', 'ped_flow_observed']], on='id', how='left', validate='one_to_one')
 for k, e in ind['extras'].items():                                # poi_n = place count, diversity_h = variety (0–1)
     if k in ('poi_n', 'diversity_h'): streets[k] = e
+# Column names of the two scores under test.
 DIMS = [d['label'] for d in manifest['dimensions']]
 TRANSIT, VIBRANCY = f"d{DIMS.index('Transit Connectivity')}", f"d{DIMS.index('Urban Vibrancy')}"
 print(len(streets), 'segments ·', round(streets.length.sum() / 1000), 'km of street · scores tested:', TRANSIT, VIBRANCY)
+# Where the two scores come from (for the citation table).
 pd.DataFrame([{'source': k, 'label': s['label'], 'url': s.get('url'), 'retrieved': (s.get('qa') or {}).get('file_retrieved_at', '')[:10],
                'records kept': (s.get('qa') or {}).get('records_kept')} for k, s in manifest['sources'].items()
               if k in ('lion', 'osm', 'subway', 'ped_counts')])
@@ -99,12 +103,14 @@ pd.DataFrame([{'source': k, 'label': s['label'], 'url': s.get('url'), 'retrieved
 # station comes back.
 
 # %%
+# EXTRACTION 1 · MTA subway ridership. A proof of concept needs a sample, not a year: one week (Mon–Sun),
+# summed on the server by station complex so only ~120 rows come back.
 WEEK = ('2025-10-06T00:00:00', '2025-10-13T00:00:00')
 URL = ('https://data.ny.gov/resource/5wq4-mkjj.json?$select=station_complex_id,station_complex,sum(ridership)%20as%20riders'
        f"&$where=borough=%27Manhattan%27%20AND%20transit_timestamp%3E=%27{WEEK[0]}%27%20AND%20transit_timestamp%3C%27{WEEK[1]}%27"
        '&$group=station_complex_id,station_complex&$limit=5000')
 rid = pd.DataFrame(fetch(URL, EXT / 'mta_subway_ridership_2025-10-06_to_12_manhattan.json'))
-rid['riders'] = rid.riders.astype(float)
+rid['riders'] = rid.riders.astype(float)                          # the API returns numbers as text
 print(len(rid), 'Manhattan station complexes ·', f'{rid.riders.sum():,.0f} entries in the week')
 rid.sort_values('riders', ascending=False).head(5)
 
@@ -113,11 +119,12 @@ rid.sort_values('riders', ascending=False).head(5)
 # stations rank the same in both weeks, one week is a fair sample (checked in §4b).
 
 # %%
+# Is one week enough? Pull a second week in another season and compare station rankings.
 WEEK2 = ('2025-05-05T00:00:00', '2025-05-12T00:00:00')
 rid2 = pd.DataFrame(fetch(URL.replace(WEEK[0], WEEK2[0]).replace(WEEK[1], WEEK2[1]).replace(',station_complex,', ',').replace(',station_complex&', '&'),
                           EXT / 'mta_subway_ridership_2025-05-05_to_11_manhattan.json'))
 rid2['riders'] = rid2.riders.astype(float)
-w = rid.merge(rid2, on='station_complex_id', suffixes=('_oct', '_may'))
+w = rid.merge(rid2, on='station_complex_id', suffixes=('_oct', '_may'))   # same stations, both weeks
 week_rho = round(float(stats.spearmanr(w.riders_oct, w.riders_may).statistic), 3)
 print(len(w), 'stations in both weeks · rank correlation between the two weeks:', week_rho)
 
@@ -126,6 +133,7 @@ print(len(w), 'stations in both weeks · rank correlation between the two weeks:
 # Transit Connectivity score.
 
 # %%
+# EXTRACTION 2 · MTA subway entrances (Manhattan): the raw data behind the Transit score.
 ent = pd.DataFrame(fetch('https://data.ny.gov/resource/i9wp-a4ja.json?$limit=5000&borough=M',
                          EXT / 'mta_subway_entrances_2024_manhattan.json', 30))
 print(len(ent), 'Manhattan entrance records')
@@ -136,6 +144,7 @@ ent['entry_allowed'].value_counts()
 # rounds (Oct 2024, May 2025, Oct 2025, May 2026), three periods each.
 
 # %%
+# EXTRACTION 3 · NYC DOT bi-annual pedestrian counts: hand counts at fixed sites, several rounds.
 pc = json.load(open(EXT / 'dot_bi_annual_ped_counts_manhattan.json'))
 cols = pc['cols']
 counts = pd.DataFrame([r[:7] + r[7:] for r in pc['rows']], columns=['loc', 'street', 'from', 'to', 'mmr', 'lon', 'lat'] + cols)
@@ -150,6 +159,8 @@ counts.head()
 # a geocoded point, but counted.
 
 # %%
+# CLEANING · entrances: coordinates arrive as text; keep only entrances people can enter by (drop exit-only),
+# then project to metres so 400 m buffers are real distances.
 ent['lon'] = pd.to_numeric(ent.entrance_longitude, errors='coerce')
 ent['lat'] = pd.to_numeric(ent.entrance_latitude, errors='coerce')
 print('missing coordinates:', int(ent[['lon', 'lat']].isna().any(axis=1).sum()))
@@ -164,6 +175,7 @@ entry = gpd.GeoDataFrame(entry, geometry=gpd.points_from_xy(entry.lon, entry.lat
 # table) and are dropped.
 
 # %%
+# CLEANING · join ridership to entrances on the station complex id; rows with no entrance (e.g. the tramway) are dropped.
 rid = rid.rename(columns={'station_complex_id': 'complex_id'})
 drop = rid[~rid.complex_id.isin(entry.complex_id)]
 print('dropped, no subway entrance:', drop.station_complex.tolist())
@@ -178,11 +190,13 @@ print(len(rid), 'stations kept; all', entry.complex_id.nunique(), 'entrance comp
 # valid periods, so one unusual day cannot dominate.
 
 # %%
+# CLEANING · counts: turn each round's total into people per hour, then take the median across rounds
+# so one unusual day does not decide a site's value.
 hours = {k: v['hours'] for k, v in pc['periods'].items()}
 rate = counts[cols].astype(float).where(counts[cols].astype(float) > 0)       # 0 / missing → NaN (not counted)
 rate = rate / [hours[c.rsplit('_', 1)[1]] for c in cols]                       # total ÷ hours in that period
 counts['per_hour'] = rate.median(axis=1)
-counts['n_periods'] = rate.notna().sum(axis=1)
+counts['n_periods'] = rate.notna().sum(axis=1)                    # how many valid rounds each site has
 print('valid periods per site:', counts.n_periods.value_counts().sort_index().to_dict())
 print('people per hour: min', round(counts.per_hour.min()), '· median', round(counts.per_hour.median()), '· max', round(counts.per_hour.max()))
 
@@ -192,10 +206,12 @@ print('people per hour: min', round(counts.per_hour.min()), '· median', round(c
 # same steps when it built `ped_flow_observed`; recomputing here should reproduce it.
 
 # %%
+# GEOSPATIAL · snap each count site to the nearest street segment (within 30 m) so it gets that street's scores.
 sites = gpd.GeoDataFrame(counts, geometry=gpd.points_from_xy(counts.lon, counts.lat), crs='EPSG:4326').to_crs(M)
 j = gpd.sjoin_nearest(sites, streets[['id', 'geometry']], max_distance=30, distance_col='snap_m')
 print('sites snapped:', j['loc'].nunique(), 'of', len(sites), '· largest snap', round(j.snap_m.max(), 1), 'm')
 sites = sites.merge(j[['loc', 'id', 'snap_m']].drop_duplicates('loc'), on='loc', how='left')
+# Check: my cleaned counts should equal the copy already stored in the pipeline.
 chk = sites.merge(streets[['id', 'ped_flow_observed']], on='id')
 print('max difference from pipeline, people/hour:', round(float((chk.per_hour - chk.ped_flow_observed).abs().max()), 6))
 v = sites.merge(streets.drop(columns='geometry'), on='id')        # the 36 sites with every street value
@@ -208,6 +224,8 @@ v = sites.merge(streets.drop(columns='geometry'), on='id')        # the 36 sites
 # cleaned download checks that the entrances match.
 
 # %%
+# GEOSPATIAL · each street is represented by its midpoint. Check: counting entrances within 400 m of each
+# midpoint should reproduce the pipeline's own count, which shows the entrance cleaning matches it.
 mid = shapely.line_interpolate_point(streets.geometry.values, 0.5, normalized=True)
 etree = shapely.STRtree(entry.geometry.values)
 streets['sub_n_here'] = [len(etree.query(p, predicate='dwithin', distance=400)) for p in mid]
@@ -217,6 +235,7 @@ mtree = shapely.STRtree(mid)
 def served(points, r):                                            # street indices within r metres of any point
     return sorted(set(np.concatenate([mtree.query(p, predicate='dwithin', distance=r) for p in points])))
 
+# One row per station: the streets within 400 m of any of its entrances, and their mean Transit score.
 sta = []
 for cid, g in entry.groupby('complex_id'):
     idx = served(g.geometry.values, 400)
@@ -238,10 +257,13 @@ sta.sort_values('riders', ascending=False).head(6)[['station_complex', 'entrance
 # - **bootstrap 95 % interval**: resample the stations or sites 10,000 times; the middle 95 % of ρ values.
 
 # %%
+# ANALYSIS · Spearman rank correlation (no assumption of a straight line or normal data), plus
+# a permutation p-value (how often 10,000 random shufflings do as well) and a bootstrap 95% interval.
 def test(x, y, n=10_000):
     x, y = np.asarray(x, float), np.asarray(y, float)
     r = stats.spearmanr(x, y).statistic
-    perm = np.array([stats.spearmanr(x, rng.permutation(y)).statistic for _ in range(n)])
+    perm = np.array([stats.spearmanr(x, rng.permutation(y)).statistic for _ in range(n)])   # shuffle y: no real link
+    # resample the pairs with replacement to see how much rho moves
     idx = rng.integers(0, len(x), (n, len(x)))
     boot = np.array([stats.spearmanr(x[i], y[i]).statistic for i in idx])
     return {'rho': round(float(r), 3), 'p_spearman': float(f'{stats.spearmanr(x, y).pvalue:.3g}'),
@@ -263,6 +285,8 @@ pd.DataFrame({'H1 · Transit Connectivity vs subway ridership': H1, 'H2 · Urban
 # (2,000 resamples each).
 
 # %%
+# ROBUSTNESS · does H1 depend on the 400 m radius or on the week chosen? Does H2 fail for every part of
+# the Vibrancy score, or only the combined one? (2,000 shuffles each to keep the run short.)
 rob = {}
 for r_m in (200, 800):
     t = [float(streets[TRANSIT].iloc[served(g.geometry.values, r_m)].mean()) for _, g in entry.groupby('complex_id')]
@@ -286,6 +310,7 @@ robust
 # ## 5. Figures
 
 # %%
+# FIGURES · small helpers so the four PNGs share one look.
 def style(ax):
     for s in ('top', 'right'): ax.spines[s].set_visible(False)
     ax.tick_params(colors=INK, labelsize=9)
@@ -300,6 +325,7 @@ def logy(ax, ticks):
     ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
 
 # Figure 1 · where the two truths are: 121 stations (size = weekly entries) and 36 count sites
+# Fig. 1 · map of the two observed truths.
 fig, ax = plt.subplots(figsize=(5.5, 9))
 streets.plot(ax=ax, color=GREY, linewidth=0.3)
 ax.scatter(sta.x, sta.y, s=sta.riders / sta.riders.max() * 220, color=PINK, alpha=0.55, edgecolor='none', label='subway station (size = entries, 6–12 Oct 2025)')
@@ -309,6 +335,7 @@ ax.set_title('Fig. 1 · The observed truth: 121 subway stations, 36 count sites'
 fig.savefig(FIG / 'ym3178_fig1_truth_map.png', dpi=200, bbox_inches='tight')
 
 # Figure 2 · H1
+# Fig. 2 · H1 scatter, log scale because station use spans two orders of magnitude.
 fig, ax = plt.subplots(figsize=(6, 4.2))
 ax.scatter(sta.transit, sta.riders, color=PINK, s=30, edgecolor=INK, linewidth=0.4)
 logy(ax, [10_000, 30_000, 100_000, 300_000, 1_000_000])
@@ -318,6 +345,7 @@ ax.text(0.02, 0.96, note(H1), transform=ax.transAxes, ha='left', va='top', fonts
 fig.savefig(FIG / 'ym3178_fig2_h1_transit.png', dpi=200, bbox_inches='tight')
 
 # Figure 3 · H2
+# Fig. 3 · H2 scatter.
 fig, ax = plt.subplots(figsize=(6, 4.2))
 ax.scatter(v[VIBRANCY], v.per_hour, color=PINK, s=36, edgecolor=INK, linewidth=0.4)
 logy(ax, [500, 1000, 2000, 5000])
@@ -327,6 +355,7 @@ ax.text(0.02, 0.04, note(H2), transform=ax.transAxes, ha='left', va='bottom', fo
 fig.savefig(FIG / 'ym3178_fig3_h2_vibrancy.png', dpi=200, bbox_inches='tight')
 
 # Figure 4 · both hypotheses side by side, with bootstrap 95 % intervals
+# Fig. 4 · both answers side by side, with their 95% intervals.
 fig, ax = plt.subplots(figsize=(6.4, 2.6))
 rows = [('H1 · Transit Connectivity\nvs subway ridership (121 stations)', H1),
         ('H2 · Urban Vibrancy\nvs people counted (36 sites)', H2)]
@@ -364,6 +393,7 @@ print(sorted(p.name for p in FIG.glob('ym3178_fig*.png')))
 # - **Manhattan only**, as scoped for the proof of concept.
 
 # %%
+# OUTPUT · save every number used in the report and on the website, so nothing is typed by hand.
 out = {'H1': H1, 'H2': H2, 'robustness': robust.reset_index().rename(columns={'index': 'test'}).to_dict('records'),
        'week': WEEK, 'week2': WEEK2, 'week_to_week_rho': week_rho, 'stations': int(len(sta)), 'riders_week': int(sta.riders.sum()), 'dropped_rows': drop.station_complex.tolist(),
        'sites': int(len(v)), 'entrances_entry': int(len(entry)), 'entrances_all': int(len(ent)),

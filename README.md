@@ -1,44 +1,50 @@
-# What the Shortest Walk Misses
+# Can City Data Measure the Walking Experience? A STROLLANE Proof of Concept
 
 **PLA6619 Urban Data · Term Project · Yizhang Mu (ym3178) · Fall 2026**
 
-Your map app sends you down the quickest street. This project scores all 10,533 street segments in Manhattan on 12 qualities of a walk, using 18 public datasets. It then tests three things:
+STROLLANE, my capstone, scores every Manhattan street (10,533 segments) on twelve walking qualities built from New York City open data. This project checks two of those scores against what people actually do:
 
-- whether a slightly longer walk is really better;
-- whose city the data describes;
-- what the data cannot see.
+- **H1:** the Transit Connectivity score, compared with MTA subway ridership at 121 stations. **Supported**, ρ +0.42.
+- **H2:** the Urban Vibrancy score, compared with NYC DOT pedestrian counts at 36 sites. **Not supported**, ρ −0.03.
 
-**Start here:** open [`ym3178_final_story.html`](ym3178_final_story.html), the interactive deliverable. It needs an internet connection for the map tiles. To view it locally, run `python3 -m http.server` in this folder and go to `http://localhost:8000/ym3178_final_story.html`.
+## For the instructor: the submission folder
 
-## File catalog
+**[`ym3178_submission/`](ym3178_submission)** holds everything to grade. Download it, or download this repository as a ZIP and open that folder.
 
 | File | Part of the submission |
 |---|---|
-| `ym3178_final_story.html` | **Final deliverable.** Interactive web page: trip map with three walker profiles, street map of the 12 qualities, and charts for H1, H2, H3 and the data checks. |
-| `web/story.js`, `web/story.css` | Code and styling for the web page (MapLibre GL maps and hand-built SVG charts). |
-| `web/data/*.json`, `web/data/segments.geojson` | Data the web page draws. All of it is written by the methodology notebook. |
-| `ym3178_methodology_report.pdf` | **Methodology report:** question and hypotheses, the 18 data sources with citations, methods, results, limits. Appendix: all analysis code with its outputs. |
-| `report/ym3178_methodology_report.md`, `.html` | Source of the report PDF. |
-| `analysis/ym3178_methodology.ipynb` | **All analysis code** for this project, executed with outputs. It produces every number on the web page. |
-| `analysis/ym3178_methodology.py` | The same notebook as a plain Python script. |
-| `code/` | Upstream pipeline from the STROLLANE repository, which built the street scores and runs the router (see `code/README.md`). |
-| `data/external/` | Outside data added for this project: ACS 2020–2024 median household income by census tract, and 2023 census tract boundaries. |
-| `figures/ym3178_h1_district_medians.png` | Static figure: median score of each quality by community district. |
-| `ym3178_README.txt` | Plain-text version of this catalog. |
-| `slides_assets/` | Images used by the Google Slides version of the presentation (maps, charts, QR codes). |
-| `ym3178_presentation.pptx`, `ym3178_presentation.pdf` | **Presentation slides** for the 12/11 talk (5 slides, 3 minutes; speaker script in the slide notes). |
+| `ym3178_final.ipynb` | **Code.** The executed notebook, with comments: data extraction, cleaning, analysis and all four figures. |
+| `ym3178_website_link.docx` | **Deliverable.** Link to the interactive website. |
+| `ym3178_presentation.pdf` | **Presentation slides** for the 11 December talk (6 slides). |
+| `ym3178_methodology_report.pdf` | **Methodology.** Data, geospatial steps, tests, summary tables and cited sources. The notebook is appended. |
+| `ym3178_figures/` | The four figures the notebook writes. |
+| `ym3178_data/` | The four raw tables the notebook cleans: MTA subway ridership for two sample weeks, MTA subway entrances, and NYC DOT pedestrian counts. |
+| `ym3178_README.docx` | The file list. |
+
+Website: <https://elianmu.github.io/urban_data_final/ym3178_final_story.html>
+Presentation version (arrow keys to advance, N for speaker notes): <https://elianmu.github.io/urban_data_final/ym3178_presentation.html>
+
+## Rest of this repository
+
+| Path | What it is |
+|---|---|
+| `ym3178_final_story.html`, `ym3178_presentation.html`, `web/` | The website: page, D3 code and styles, and the data it draws (`web/data/`). |
+| `analysis/ym3178_final.ipynb`, `.py` | The project notebook (same as in the submission folder) and its plain-Python source. |
+| `analysis/ym3178_methodology.ipynb`, `.py` | Data preparation: exports the STROLLANE street scores into `web/data/` for the maps. It also holds an earlier exploration (scores by district and income) that is not part of the final argument. |
+| `analysis/ym3178_build_report.py`, `report/` | Builds the methodology report PDF from `report/ym3178_methodology_report.md`. |
+| `data/external/` | The raw tables above, plus census tract data used by the data-preparation notebook. |
+| `figures/` | Figures 1–4, plus two from the earlier exploration. |
+| `slides_assets/deck/` | The six slide images used in the PDF, the PPTX and the Google Slides copy. |
+| `ym3178_presentation.pptx` | The same six slides as PowerPoint, with the speaker script in the notes. |
+| `code/` | The upstream STROLLANE pipeline that built the street scores (see `code/README.md`). |
 
 ## Reproduce
 
-1. Clone [github.com/ElianMu/strollane](https://github.com/ElianMu/strollane), which holds the street data and the routing network.
-2. Run the notebook:
+1. Clone [github.com/ElianMu/strollane](https://github.com/ElianMu/strollane), which holds the street scores.
+2. Run the notebook from the `analysis/` folder:
 
 ```bash
-STROLLANE_SRC=/path/to/strollane/src jupyter nbconvert --to notebook --execute analysis/ym3178_methodology.ipynb
+STROLLANE_SRC=/path/to/strollane/src jupyter nbconvert --to notebook --execute ym3178_final.ipynb
 ```
 
-Requirements: Python 3 with pandas, geopandas, shapely, scipy, numpy, matplotlib and jupyter. The routing engine uses only the Python standard library.
-
-## Related
-
-The same data runs the STROLLANE walking app: [elianmu.github.io/strollane](https://elianmu.github.io/strollane/).
+Requirements: Python 3 with pandas, geopandas, shapely, scipy, numpy, matplotlib and jupyter. When the open-data APIs cannot be reached, the notebook uses the saved copies in `data/external/`.
