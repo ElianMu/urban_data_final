@@ -1,0 +1,20 @@
+{
+ "segments": 10533,
+ "indicators_computed": 20,
+ "indicators_unavailable": [
+  "canopy_pct",
+  "impervious_pct"
+ ],
+ "trees_records": 897619,
+ "trees_dead": 11703,
+ "trees_unknown": 4401,
+ "trees_planted_missing": 0.8622,
+ "crime_records": 844984,
+ "crime_unknown_borough": 2082,
+ "crime_rejected": 406,
+ "crime_min_source_date": "1010-05-20",
+ "crime_quarantined": 4,
+ "width_coverage": 0.8901,
+ "sidewalk_coverage": 0.8913,
+ "seats_linked": "1191 of 1194 Manhattan seats linked to the OSM pedestrian network (\u2264100 m snap)."
+}

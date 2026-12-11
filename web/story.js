@@ -12,7 +12,7 @@ const LUT = d3.range(101).map(v => { const c = d3.rgb(RAMP(v / 100)); return [c.
 const rgb = h => { const c = d3.rgb(h); return [c.r, c.g, c.b]; };
 const GREY = rgb('#8a8a8a'), DIMG = rgb('#3a3a3a'), WHITE = [255, 255, 255], PK = rgb(PINK);
 
-let S, H1, H2, H3, N, DIMS;
+let S, H1, H2, H3, P, N, DIMS;
 let dim = 2;                          // selected quality (index into DIMS); Culture to start
 let step = 0, W = 0, Hh = 0, DPR = 1;
 const cv = $('dots'), ctx = cv.getContext('2d'), svg = d3.select('#ov');
@@ -24,8 +24,8 @@ let anim = null;
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-Promise.all(['story', 'h1', 'h2', 'h3'].map(n => fetch(`web/data/${n}.json`).then(r => r.json())))
-  .then(([s, a, b, c]) => { S = s; H1 = a; H2 = b; H3 = c; init(); });
+Promise.all(['story', 'h1', 'h2', 'h3', 'poc'].map(n => fetch(`web/data/${n}.json`).then(r => r.json())))
+  .then(([s, a, b, c, d]) => { S = s; H1 = a; H2 = b; H3 = c; P = d; init(); });
 
 /* ---------- derived data ---------- */
 let tmean, nmean, cdOrder, xmax, ymax, pedIdx;
@@ -286,38 +286,43 @@ const ALL = [
     legend: ramp, lay: b => L.map(b) }
 ];
 
-/* ---------- presentation mode (ym3178_presentation.html): 12 slides, ~3 minutes, with speaker notes ---------- */
+/* ---------- presentation mode (ym3178_presentation.html): STROLLANE proof of concept, 9 slides, ~3 minutes ---------- */
 const DECK = document.body.dataset.mode === 'deck';
-const hp = () => { const r = H1.rows; return { tmin: pct(d3.min(r, d => d.eta2_tract)), tmax: pct(d3.max(r, d => d.eta2_tract)), cmax: pct(d3.max(r, d => d.eta2_cd)) }; };
-const IND = () => Object.fromEntries(H2.indicators.map(r => [r.indicator, r.rho_income]));
+const K = v => v.toLocaleString('en-US');
+const TRANSIT = 11, NATURE = 1;
 const SLIDES = [
-  { i: 0, txt: () => `<p>Manhattan streets, each scored 0–100 on twelve walking qualities from ${H1.n_sources_loaded} public datasets. Whose city does this data describe?</p>`,
-    notes: () => `My question: what can public data tell us about Manhattan's walking environment, and whose city does it describe? Each dot is one of the ${N.toLocaleString()} streets I scored.` },
-  { i: 1, dim: 2, txt: () => `<p><b>Main hypothesis:</b> public data can describe walking quality street by street, but part of what it shows is how the data was recorded.</p><p>H1 tests the first half; H2 and H3 the second.</p>`,
-    notes: () => `Each street gets twelve walking scores built from ${H1.n_sources_loaded} open datasets. My main hypothesis: this data can describe walking street by street, but part of what it shows is how the data was recorded. Three sub-hypotheses test that.` },
-  { i: 2, txt: () => `<p>Community districts explain only ${pct(h1r().eta2_cd)} of the variation in ${DIMS[dim]}.</p>`,
-    notes: () => `H1 tests the first half. Grouped into the twelve community districts the city plans with, streets barely separate: districts explain only ${pct(h1r().eta2_cd)} of the variation in ${DIMS[dim]}.` },
-  { i: 3, txt: () => `<p>Census tracts explain ${pct(h1r().eta2_tract)}. Random groups of the same sizes: ${pct(h1r().eta2_tract_null)}.</p>`,
-    notes: () => `Grouped by census tract, they explain ${pct(h1r().eta2_tract)}. Random groups of the same sizes explain ${pct(h1r().eta2_tract_null)}, so this is a real block-level pattern.` },
-  { i: 5, txt: () => `<p>Tracts beat districts on all twelve qualities. <b>H1 supported.</b></p>`,
-    notes: () => `This holds for all twelve qualities. H1 is supported: the data is detailed enough, and district averages hide most of the difference.` },
-  { i: 6, txt: () => `<p>Richer tracts score higher on ${DIMS[dim]}; ${H2.dims.filter(sig).length} of twelve qualities rise with income.</p>`,
-    notes: () => `H2 and H3 test the second half. H2 is income. Each street moves to its tract by median household income. ${DIMS[dim]} rises with income, rho ${h2r().rho.toFixed(2)}; ${['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][H2.dims.filter(sig).length]} of twelve qualities do.` },
-  { i: 9, txt: () => `<p>What gets mapped tracks income. What is built barely does. The scores are partly built from those listings. <b>H2 partly supported.</b></p>`,
-    notes: () => `But what drives it is what gets mapped: landmarks, food places, venues. What is built, like sidewalks, seating and street trees, barely differs. Since the scores are partly built from those listings, richer tracts look better partly because more of them is recorded. H2 is partly supported.` },
-  { i: 10, txt: () => `<p>Noise complaints fall in richer tracts.</p>`,
-    notes: () => `H3 looks at the records themselves. Noise complaints fall as income rises.` },
-  { i: 11, txt: () => `<p>Hold activity, street form and density equal: the gap widens. Less reporting or calmer streets? This data cannot tell.</p>`,
-    notes: () => `Holding activity, street form and density equal, the gap widens. Comparable streets produce fewer complaints in richer tracts. That is less reporting, calmer streets, or both; this data cannot tell which.` },
-  { i: 13, txt: () => `<p>At ${H3.ped_truth.n} hand-count sites, the vibrancy score does not track footfall.</p>`,
-    notes: () => `The only ground truth is ${H3.ped_truth.n} hand counts of pedestrians. At these sites, the vibrancy score, built from mapped places, shows no relationship with footfall.` },
-  { i: 14, txt: () => `<p>Subway entrances do. <b>H3 supported, with a caveat.</b></p>`,
-    notes: () => `Subway entrances do predict it. Infrastructure tells us more than listings. H3 is supported, with that caveat.` },
-  { i: 16, dim: 2, txt: () => `<p>Public data describes walking block by block, but it describes the city that gets recorded, and richer tracts get recorded more.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · Full story, notebook and report: elianmu.github.io/urban_data_final</p>`,
-    notes: () => `The main hypothesis holds. Public data can describe Manhattan's walking environment block by block, but it describes the city that gets recorded, and richer tracts get recorded more. Thank you.` }
+  { i: 0, sec: 'Question', title: 'Strollane', kicker: 'Proof of concept · Manhattan · Yizhang Mu (ym3178) · PLA6619',
+    num: () => K(N),
+    txt: () => `<p>STROLLANE recommends walking routes by what you care about. This project builds its data layer for Manhattan.</p><p><b>Question:</b> can NYC open data describe the walking experience of every street?</p><p><b>Hypothesis:</b> it can describe what is on a street, not yet how a street feels.</p>`,
+    notes: () => `STROLLANE is my capstone: an app that recommends walking routes by what you care about, like trees, culture or quiet. For this class I built its data layer, as a proof of concept for Manhattan. My question: can New York's open data describe the walking experience of every street? My hypothesis: it can describe what is on a street, not yet how a street feels.` },
+  { i: 1, dim: TRANSIT, sec: 'Extract', title: 'Extract', kicker: 'Step 1 · Data extraction',
+    num: () => `${H1.n_sources_loaded} datasets`,
+    txt: () => `<p>Street centrelines, tree points, landmark lots, 311 noise, crashes, crime reports, sidewalks, seating, curb ramps, waterfront, subway entrances and OpenStreetMap, joined to ${K(P.segments)} street segments in metres.</p>`,
+    notes: () => `Step one, extraction. I pulled ${H1.n_sources_loaded} public datasets: street centrelines, tree points, landmark lots, 311 complaints, crashes, sidewalks, seating, subway entrances and OpenStreetMap. Each one is joined to ${K(P.segments)} Manhattan street segments.` },
+  { i: 0, sec: 'Clean', title: 'Clean', kicker: 'Step 2 · Data cleaning', num: () => 'Missing ≠ 0',
+    txt: () => `<p><b>Trees:</b> "full" inventory records include ${K(P.trees_dead)} dead and ${K(P.trees_unknown)} unknown trees.</p><p><b>Police complaints:</b> dates reach back to the year ${P.crime_min_source_date.slice(0, 4)}; ${K(P.crime_rejected)} rows rejected, ${P.crime_quarantined} reports filed before the incident quarantined.</p><p><b>Missing stays missing:</b> ${pct(1 - P.width_coverage)} of streets have no roadway width. They are scored on what exists, never as zero.</p>`,
+    notes: () => `Step two, cleaning, which took most of the time. The tree inventory's full records include ${K(P.trees_dead)} dead and ${K(P.trees_unknown)} unknown trees. Police complaint dates reach back to the year ${P.crime_min_source_date.slice(0, 4)}; I rejected ${K(P.crime_rejected)} rows and quarantined ${P.crime_quarantined} reports filed before the incident. And missing stays missing: ${pct(1 - P.width_coverage)} of streets have no recorded width, so they are scored on what exists, never as zero.` },
+  { i: 1, dim: NATURE, sec: 'Analyse', title: 'Score', kicker: 'Step 3 · Data analysis', num: () => `${P.indicators_computed} → ${DIMS.length}`,
+    txt: () => `<p>${P.indicators_computed} indicators, such as tree density and walking-network distance to seats, water and subway, become 0–100 percentiles, then ${DIMS.length} walking qualities.</p><p>Landmarks: designated individual landmark lots only. Network distances are computed once on the OSM walking graph, so routing never searches the whole city.</p>`,
+    notes: () => `Step three, analysis. ${P.indicators_computed} indicators, like tree density, walking-network distance to seats, water and subway, and complaint intensity, become percentiles, then ${DIMS.length} walking qualities. Landmarks mean designated individual landmarks only. Network distances are computed once on the walking graph, so routing never searches the whole city.` },
+  { i: 12, sec: 'Test', title: 'Test', kicker: 'Step 4 · Does it match experience?',
+    txt: () => `<p>The only ground truth for footfall: ${H3.ped_truth.n} DOT pedestrian hand-count sites.</p>`,
+    notes: () => `Step four: does it match experience? The only ground truth is ${H3.ped_truth.n} pedestrian hand counts by the Department of Transportation.` },
+  { i: 13, sec: 'Test', title: 'Test', kicker: 'Step 4 · Vibrancy vs people counted',
+    txt: () => `<p>Vibrancy, built from mapped shops and venues, does not track how many people actually walk there.</p>`,
+    notes: () => `My vibrancy score, built from mapped shops and venues, does not track how many people actually walk there.` },
+  { i: 14, sec: 'Test', title: 'Test', kicker: 'Step 4 · Subway entrances vs people counted',
+    txt: () => `<p>Subway entrances, physical infrastructure, do (p = ${H3.ped_truth.sub_n_p.toFixed(3)}).</p>`,
+    notes: () => `Subway entrances do. The data describes what is physically there better than how lively a street feels.` },
+  { i: 15, sec: 'Test', title: 'Gaps', kicker: 'Step 4 · Tree granularity',
+    txt: () => `<p>${H3.park.zero} of ${H3.park.n} park streets record no trees: the inventory counts street trees, not park woodland, and the ${P.indicators_unavailable.length === 2 ? 'canopy and impervious-surface raster was' : 'land-cover raster was'} not acquired.</p>`,
+    notes: () => `There are gaps too. ${H3.park.zero} of ${H3.park.n} park streets record no trees, because the inventory counts street trees, not park woodland, and the canopy data was never acquired.` },
+  { i: 16, dim: TRANSIT, sec: 'Answer', title: 'Partly', kicker: 'Answer · limits · next steps', num: null,
+    txt: () => `<p><b>Can describe</b> what is on a street: transit, trees, seats, water. <b>Cannot yet</b> describe how it feels: vibrancy, safety and quiet come from listings and complaints.</p><p><b>So</b> the app shows "no data", not zero, and marks measured scores. <b>Next:</b> user ratings, more pedestrian counts, canopy data, then Brooklyn and Queens.</p><p class="src">Yizhang Mu (ym3178) · PLA6619 · elianmu.github.io/urban_data_final</p>`,
+    notes: () => `So, partly. Open data can describe what is on a street: transit, trees, seats, water. It cannot yet describe how a street feels, because vibrancy, safety and quiet come from listings and complaints. So the app shows no data instead of zero, and marks which scores are measured. Next, in the capstone, I will add user ratings, more pedestrian counts and canopy data, then extend to Brooklyn and Queens. Thank you.` }
 ];
-let STEPS = DECK ? SLIDES.map(d => ({ ...ALL[d.i], txt: d.txt, notes: d.notes, chips: false, legend: ALL[d.i].legend,
-  dim: d.dim !== undefined ? d.dim : ALL[d.i].dim })) : ALL;
+let STEPS = DECK ? SLIDES.map(d => ({ ...ALL[d.i], ...d, chips: false, legend: d.legend || ALL[d.i].legend,
+  num: d.num !== undefined ? d.num : ALL[d.i].num, dim: d.dim !== undefined ? d.dim : ALL[d.i].dim })) : ALL;
 function ctlRows(kind) {
   const NM = { noise_k: 'Noise complaints', crime_k: 'Crime reports', crash_k: 'Crashes' };
   return Object.entries(H3.controls).map(([k, c]) => ({ key: k, label: NM[k], v: c[kind], vt: sgn(c[kind]), col: PK }));
